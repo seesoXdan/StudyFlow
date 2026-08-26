@@ -146,6 +146,7 @@ export const examSchema = z
     startDate: z.string().min(1, "시작일을 선택해 주세요"),
     endDate: z.string().min(1, "종료일을 선택해 주세요"),
     papers: z.array(examPaperSchema).default([]),
+    goal: z.string().max(80).optional(),
     memo: z.string().max(500).optional(),
   })
   .refine((v) => v.endDate >= v.startDate, {

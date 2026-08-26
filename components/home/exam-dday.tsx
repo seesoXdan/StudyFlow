@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { FileText, Target } from "lucide-react";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -59,6 +59,13 @@ export function ExamDday() {
           </div>
 
           <h3 className="mt-2 text-lg font-bold tracking-tight">{exam.title}</h3>
+
+          {exam.goal && (
+            <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/90">
+              <Target className="h-3.5 w-3.5 shrink-0" />
+              {exam.goal}
+            </p>
+          )}
 
           <div className="mt-3">
             <div className="flex items-center justify-between text-xs opacity-90">

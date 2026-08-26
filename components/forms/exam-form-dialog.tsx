@@ -72,6 +72,7 @@ export function ExamFormDialog({
       startDate: todayISO(),
       endDate: todayISO(),
       papers: [],
+      goal: "",
       memo: "",
       ...defaultValues,
     },
@@ -87,6 +88,7 @@ export function ExamFormDialog({
         startDate: todayISO(),
         endDate: todayISO(),
         papers: [],
+        goal: "",
         memo: "",
         ...defaultValues,
       });
@@ -171,6 +173,17 @@ export function ExamFormDialog({
               <Input id="exam-end" type="date" className="mt-1.5" {...register("endDate")} />
               <FieldError message={errors.endDate?.message} />
             </div>
+          </div>
+
+          <div>
+            <Label htmlFor="exam-goal">목표 (선택)</Label>
+            <Input
+              id="exam-goal"
+              className="mt-1.5"
+              placeholder="예: 전 과목 평균 90점, 수학 1등급"
+              {...register("goal")}
+            />
+            <FieldError message={errors.goal?.message} />
           </div>
 
           <div>

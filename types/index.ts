@@ -158,6 +158,7 @@ export interface Exam {
   startDate: ISODate;
   endDate: ISODate;
   papers: ExamPaper[];
+  goal?: string; // "전 과목 평균 90점", "수학 1등급" 같은 목표 한 줄
   memo?: string;
   createdAt: string;
   updatedAt: string;

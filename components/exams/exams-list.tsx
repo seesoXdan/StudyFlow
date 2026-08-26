@@ -11,6 +11,7 @@ import {
   Camera,
   ChevronDown,
   Edit3,
+  Target,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,12 @@ export function ExamsList() {
                       <p className="text-xs text-muted-foreground">
                         {formatRange(exam.startDate, exam.endDate)}
                       </p>
+                      {exam.goal && (
+                        <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
+                          <Target className="h-3.5 w-3.5 shrink-0" />
+                          {exam.goal}
+                        </p>
+                      )}
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
