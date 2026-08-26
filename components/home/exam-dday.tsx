@@ -61,10 +61,13 @@ export function ExamDday() {
           <h3 className="mt-2 text-lg font-bold tracking-tight">{exam.title}</h3>
 
           {exam.goal && (
-            <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/90">
-              <Target className="h-3.5 w-3.5 shrink-0" />
+            <div
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold shadow-sm"
+              style={{ color }}
+            >
+              <Target className="h-4 w-4 shrink-0" />
               {exam.goal}
-            </p>
+            </div>
           )}
 
           <div className="mt-3">

@@ -120,10 +120,10 @@ export function ExamsList() {
                         {formatRange(exam.startDate, exam.endDate)}
                       </p>
                       {exam.goal && (
-                        <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
+                        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">
                           <Target className="h-3.5 w-3.5 shrink-0" />
                           {exam.goal}
-                        </p>
+                        </div>
                       )}
                     </div>
                     <DropdownMenu>
