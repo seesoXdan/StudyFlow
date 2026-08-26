@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Greeting } from "@/components/home/greeting";
+import { ExamDday } from "@/components/home/exam-dday";
 import { SetupNotice } from "@/components/home/setup-notice";
 import { TodayOverview } from "@/components/home/today-overview";
 import { TodayStudy } from "@/components/home/today-study";
@@ -14,6 +15,7 @@ export default function HomePage() {
   return (
     <div className="space-y-6">
       <Greeting />
+      <ExamDday />
       <SetupNotice />
       <TodayOverview />
 

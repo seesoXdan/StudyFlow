@@ -117,6 +117,47 @@ export const wrongNoteSchema = z.object({
 });
 export type WrongNoteInput = z.infer<typeof wrongNoteSchema>;
 
+/* ------------------------------- Exams -------------------------------- */
+
+export const scopeItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(120),
+  done: z.boolean().default(false),
+  source: z.enum(["manual", "ocr"]).optional(),
+});
+export type ScopeItemInput = z.infer<typeof scopeItemSchema>;
+
+export const examPaperSchema = z.object({
+  id: z.string().min(1),
+  subjectId: z.string().optional(),
+  subjectName: z.string().max(20).optional(),
+  date: z.string().min(1, "시험일을 선택해 주세요"),
+  period: z.coerce.number().int().min(1).max(8).optional(),
+  scope: z.array(scopeItemSchema).max(50).default([]),
+  memo: z.string().max(300).optional(),
+  ready: z.boolean().default(false),
+});
+export type ExamPaperInput = z.infer<typeof examPaperSchema>;
+
+export const examSchema = z
+  .object({
+    title: z.string().trim().min(1, required("시험 이름")).max(40),
+    kind: z.enum(["midterm", "final", "mock", "other"]).default("midterm"),
+    startDate: z.string().min(1, "시작일을 선택해 주세요"),
+    endDate: z.string().min(1, "종료일을 선택해 주세요"),
+    papers: z.array(examPaperSchema).default([]),
+    memo: z.string().max(500).optional(),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: "종료일은 시작일보다 빠를 수 없어요",
+    path: ["endDate"],
+  })
+  .refine(
+    (v) => v.papers.every((p) => p.date >= v.startDate && p.date <= v.endDate),
+    { message: "과목 시험일은 시험 기간 안에 있어야 해요", path: ["papers"] }
+  );
+export type ExamInput = z.infer<typeof examSchema>;
+
 export const schoolPeriodSchema = z.object({
   day: z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]),
   period: z.coerce.number().int().min(1).max(12),

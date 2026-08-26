@@ -20,6 +20,7 @@ import type {
   SchoolSupply,
   Assessment,
   CalendarEvent,
+  Exam,
 } from "@/types";
 
 type WithId<T> = T & { id: string };
@@ -135,4 +136,9 @@ export function useSettings() {
     "settings"
   );
   return { settings: data, loading };
+}
+
+export function useExams() {
+  const { data, loading } = useCollection<Exam>(COLLECTIONS.exams);
+  return { exams: data, loading };
 }

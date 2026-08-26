@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { FileText } from "lucide-react";
+import { differenceInCalendarDays, parseISO } from "date-fns";
+import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useUpcomingExam } from "@/hooks/use-exam";
+import { useSubjectMap } from "@/hooks/use-data";
+import { paperProgress } from "@/lib/exam";
+import { ddayLabel, todayISO } from "@/lib/date";
+import { examKindLabel, examKindColor } from "@/lib/constants";
+
+/**
+ * 홈 화면 상단 시험 D-day 카드.
+ * 시험 전: D-day + "오늘까지 체크한 범위" 퍼센트(오늘부터 채워짐, 시험날 갑자기 100%가 아님).
+ * 시험 기간 중: "N일차 / 총 일수" + 오늘 볼 과목의 범위만 보여준다.
+ */
+export function ExamDday() {
+  const { exam, progress, isOngoing, loading } = useUpcomingExam();
+  const { subjectMap } = useSubjectMap();
+
+  if (loading) return <Skeleton className="h-40 w-full rounded-2xl" />;
+  if (!exam || !progress) return null;
+
+  const color = examKindColor(exam.kind);
+  const today = todayISO();
+
+  const dayLabel = isOngoing
+    ? (() => {
+        const totalDays =
+          differenceInCalendarDays(parseISO(exam.endDate), parseISO(exam.startDate)) + 1;
+        const dayN =
+          differenceInCalendarDays(parseISO(today), parseISO(exam.startDate)) + 1;
+        return `시험 ${dayN}일차 / ${totalDays}일`;
+      })()
+    : ddayLabel(exam.startDate);
+
+  const papersToShow = isOngoing ? exam.papers.filter((p) => p.date === today) : exam.papers;
+  const subjectRows = papersToShow.map((p) => {
+    const name =
+      (p.subjectId && subjectMap.get(p.subjectId)?.name) || p.subjectName || "과목";
+    return { id: p.id, name, ...paperProgress(p) };
+  });
+
+  return (
+    <Link href="/exams">
+      <Card className="border-0 text-white shadow-card" style={{ backgroundColor: color }}>
+        <CardContent className="p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 opacity-90" />
+              <span className="text-xs font-semibold opacity-90">
+                {examKindLabel(exam.kind)}
+              </span>
+            </div>
+            <span className="text-xs font-medium opacity-90">{dayLabel}</span>
+          </div>
+
+          <h3 className="mt-2 text-lg font-bold tracking-tight">{exam.title}</h3>
+
+          <div className="mt-3">
+            <div className="flex items-center justify-between text-xs opacity-90">
+              <span>{isOngoing ? "오늘 볼 과목 범위" : "오늘까지 체크한 범위"}</span>
+              <span className="font-semibold">{progress.percent}%</span>
+            </div>
+            <Progress
+              value={progress.percent}
+              className="mt-1.5 h-2 bg-white/25"
+              indicatorClassName="bg-white"
+            />
+          </div>
+
+          {subjectRows.length > 0 && (
+            <div className="mt-3 space-y-1.5">
+              {subjectRows.map((row) => (
+                <div key={row.id} className="flex items-center gap-2 text-xs">
+                  <span className="w-14 shrink-0 truncate opacity-90">{row.name}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
+                    <div
+                      className="h-full rounded-full bg-white transition-all"
+                      style={{ width: `${row.percent}%` }}
+                    />
+                  </div>
+                  <span className="w-8 shrink-0 text-right font-medium opacity-90">
+                    {row.percent}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}

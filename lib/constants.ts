@@ -1,4 +1,4 @@
-import type { Priority, Weekday } from "@/types";
+import type { ExamKind, Priority, Weekday } from "@/types";
 
 /** Default subjects every student starts with (편성 순서 유지). */
 export const DEFAULT_SUBJECTS: { name: string; color: string }[] = [
@@ -67,4 +67,20 @@ export const EVENT_CATEGORIES: { key: string; label: string; color: string }[] =
 
 export function eventCategoryColor(key: string): string {
   return EVENT_CATEGORIES.find((c) => c.key === key)?.color || "#64748B";
+}
+
+/** 시험 종류 (중간/기말/모의/기타). */
+export const EXAM_KINDS: { key: ExamKind; label: string; color: string }[] = [
+  { key: "midterm", label: "중간고사", color: "#EF4444" },
+  { key: "final", label: "기말고사", color: "#DC2626" },
+  { key: "mock", label: "모의고사", color: "#8B5CF6" },
+  { key: "other", label: "기타", color: "#64748B" },
+];
+
+export function examKindLabel(key: string): string {
+  return EXAM_KINDS.find((k) => k.key === key)?.label || "시험";
+}
+
+export function examKindColor(key: string): string {
+  return EXAM_KINDS.find((k) => k.key === key)?.color || "#64748B";
 }

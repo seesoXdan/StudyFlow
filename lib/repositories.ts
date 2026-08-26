@@ -11,7 +11,7 @@ import {
   createDoc as add,
 } from "./db";
 import { COLLECTIONS } from "@/types";
-import type { StudyTask, Homework } from "@/types";
+import type { StudyTask, Homework, Exam } from "@/types";
 import { DEFAULT_SUBJECTS } from "./constants";
 import { todayISO } from "./date";
 import type {
@@ -225,4 +225,45 @@ export function addStudyLog(entry: {
   endedAt?: string;
 }) {
   return createDoc(COLLECTIONS.studyLogs, entry);
+}
+
+/* -------------------------------- Exams -------------------------------- */
+
+export function addExam(input: Omit<Exam, "id" | "createdAt" | "updatedAt">) {
+  const now = new Date().toISOString();
+  return createDoc(COLLECTIONS.exams, { ...input, createdAt: now, updatedAt: now });
+}
+export function updateExam(id: string, patch: Partial<Omit<Exam, "id" | "createdAt">>) {
+  return patchDoc(COLLECTIONS.exams, id, { ...patch, updatedAt: new Date().toISOString() });
+}
+export function deleteExam(id: string) {
+  return removeDoc(COLLECTIONS.exams, id);
+}
+
+/**
+ * 범위 항목 하나를 체크/해제.
+ * Firestore는 배열 원소 하나만 patch할 수 없어 papers 배열 전체를 다시 써준다.
+ */
+export function toggleScopeItem(
+  exam: Exam & { id: string },
+  paperId: string,
+  itemId: string,
+  done: boolean
+) {
+  const papers = exam.papers.map((p) =>
+    p.id !== paperId
+      ? p
+      : { ...p, scope: p.scope.map((s) => (s.id === itemId ? { ...s, done } : s)) }
+  );
+  return updateExam(exam.id, { papers });
+}
+
+/** 한 과목의 시험 범위 전체를 교체 (직접 입력/사진 인식 저장 시 사용). */
+export function setPaperScope(
+  exam: Exam & { id: string },
+  paperId: string,
+  scope: Exam["papers"][number]["scope"]
+) {
+  const papers = exam.papers.map((p) => (p.id !== paperId ? p : { ...p, scope }));
+  return updateExam(exam.id, { papers });
 }

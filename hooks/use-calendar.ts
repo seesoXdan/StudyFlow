@@ -2,9 +2,16 @@
 
 import { useMemo } from "react";
 import { eachDayOfInterval, parseISO } from "date-fns";
-import { useStudyTasks, useHomework, useReflections, useEvents } from "./use-data";
+import {
+  useStudyTasks,
+  useHomework,
+  useReflections,
+  useEvents,
+  useExams,
+  useSubjectMap,
+} from "./use-data";
 import { statusFromFlags, type DayStatus } from "@/lib/calendar";
-import { eventCategoryColor } from "@/lib/constants";
+import { eventCategoryColor, examKindColor } from "@/lib/constants";
 import { toISODate } from "@/lib/date";
 import type { StudyTask, Homework, DailyReflection } from "@/types";
 
@@ -14,11 +21,19 @@ export interface EventBar {
   title: string;
 }
 
-/** Expand events (including multi-day) into per-day bar segments for the grid. */
+/**
+ * Expand events (including multi-day) and exam papers into per-day bar
+ * segments for the calendar grid. Exam papers are always single-day bars
+ * labeled with the subject name.
+ */
 export function useEventBars() {
   const { events } = useEvents();
+  const { exams } = useExams();
+  const { subjectMap } = useSubjectMap();
+
   return useMemo(() => {
     const map = new Map<string, EventBar[]>();
+
     for (const e of events) {
       const start = e.date;
       const end = e.endDate && e.endDate >= e.date ? e.endDate : e.date;
@@ -41,8 +56,22 @@ export function useEventBars() {
         map.set(iso, arr);
       });
     }
+
+    for (const exam of exams) {
+      const color = examKindColor(exam.kind);
+      for (const p of exam.papers) {
+        const name =
+          (p.subjectId && subjectMap.get(p.subjectId)?.name) ||
+          p.subjectName ||
+          exam.title;
+        const arr = map.get(p.date) ?? [];
+        arr.push({ color, kind: "single", title: name });
+        map.set(p.date, arr);
+      }
+    }
+
     return map;
-  }, [events]);
+  }, [events, exams, subjectMap]);
 }
 
 export interface DayAgg {

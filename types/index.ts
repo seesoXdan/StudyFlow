@@ -128,6 +128,41 @@ export interface WrongNote {
   updatedAt: string;
 }
 
+/** 시험 범위 한 줄. 이 단위로 체크한다 (직접 입력 또는 사진 OCR로 생성). */
+export interface ScopeItem {
+  id: ID;
+  text: string; // "교과서 p.80~110", "삼각비 p.111~135"
+  done: boolean;
+  source?: "manual" | "ocr";
+}
+
+/** 지필고사 한 과목의 시험 정보. */
+export interface ExamPaper {
+  id: ID;
+  subjectId?: ID; // 등록된 과목
+  subjectName?: string; // 과목 미등록 시 직접 입력
+  date: ISODate; // 시험일
+  period?: number; // 교시 (1~8)
+  scope: ScopeItem[]; // 시험 범위 — 항목 단위로 체크
+  memo?: string;
+  ready: boolean; // scope가 비었을 때만 쓰는 수동 완료 체크
+}
+
+export type ExamKind = "midterm" | "final" | "mock" | "other";
+
+/** 시험 (중간고사/기말고사/모의고사). 과목별 시험(papers)을 한 덩어리로 묶는다. */
+export interface Exam {
+  id: ID;
+  title: string; // "2학기 중간고사"
+  kind: ExamKind;
+  startDate: ISODate;
+  endDate: ISODate;
+  papers: ExamPaper[];
+  memo?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type Weekday =
   | "mon"
   | "tue"
@@ -192,6 +227,7 @@ export const COLLECTIONS = {
   events: "events",
   supplies: "school_supplies",
   assessments: "assessments",
+  exams: "exams",
   settings: "settings",
 } as const;
 

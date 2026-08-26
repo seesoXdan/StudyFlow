@@ -1,4 +1,4 @@
-import { format, parseISO, isValid } from "date-fns";
+import { format, parseISO, isValid, differenceInCalendarDays } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { Weekday } from "@/types";
 
@@ -41,6 +41,17 @@ export function isTodayISO(iso: string): boolean {
 /** Due date is before today (and not today). */
 export function isOverdueISO(iso: string): boolean {
   return iso < todayISO();
+}
+
+/**
+ * "D-7" / "D-DAY" / "D+2" for a target date.
+ * Uses differenceInCalendarDays (not differenceInDays) — the latter counts
+ * hours/minutes and drifts by a day depending on time of day.
+ */
+export function ddayLabel(iso: string): string {
+  const n = differenceInCalendarDays(parseISO(iso), parseISO(todayISO()));
+  if (n === 0) return "D-DAY";
+  return n > 0 ? `D-${n}` : `D+${-n}`;
 }
 
 const WEEKDAY_INDEX: Weekday[] = [
