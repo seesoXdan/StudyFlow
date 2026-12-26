@@ -1,9 +1,13 @@
 "use client";
 
 import { readCollection, upsertDoc } from "./db";
-import { COLLECTIONS, type CollectionName } from "@/types";
+import { ARCHIVED_COLLECTIONS, COLLECTIONS, type CollectionName } from "@/types";
 
-const ALL: CollectionName[] = Object.values(COLLECTIONS);
+/** 화면에서 없앤 기능의 옛 기록도 백업에는 계속 담는다. */
+const ALL: CollectionName[] = [
+  ...Object.values(COLLECTIONS),
+  ...Object.values(ARCHIVED_COLLECTIONS),
+];
 
 interface Backup {
   app: "StudyFlow";

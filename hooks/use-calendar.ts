@@ -4,8 +4,6 @@ import { useMemo } from "react";
 import { eachDayOfInterval, parseISO } from "date-fns";
 import {
   useStudyTasks,
-  useHomework,
-  useReflections,
   useEvents,
   useExams,
   useSubjectMap,
@@ -13,7 +11,7 @@ import {
 import { statusFromFlags, type DayStatus } from "@/lib/calendar";
 import { eventCategoryColor, examKindColor } from "@/lib/constants";
 import { toISODate } from "@/lib/date";
-import type { StudyTask, Homework, DailyReflection } from "@/types";
+import type { StudyTask } from "@/types";
 
 export interface EventBar {
   color: string;
@@ -76,52 +74,28 @@ export function useEventBars() {
 
 export interface DayAgg {
   study: (StudyTask & { id: string })[];
-  homework: (Homework & { id: string })[];
-  reflection?: DailyReflection & { id: string };
   status: DayStatus;
 }
 
-const EMPTY: DayAgg = {
-  study: [],
-  homework: [],
-  status: "none",
-};
+const EMPTY: DayAgg = { study: [], status: "none" };
 
 export function useCalendarData() {
-  const { tasks, loading: l1 } = useStudyTasks();
-  const { homework, loading: l2 } = useHomework();
-  const { reflections, loading: l4 } = useReflections();
+  const { tasks, loading } = useStudyTasks();
 
   const byDate = useMemo(() => {
     const map = new Map<string, DayAgg>();
-    const ensure = (d: string): DayAgg => {
-      let agg = map.get(d);
-      if (!agg) {
-        agg = { study: [], homework: [], status: "none" };
-        map.set(d, agg);
-      }
-      return agg;
-    };
-
-    tasks.forEach((t) => ensure(t.date).study.push(t));
-    homework.forEach((h) => ensure(h.dueDate).homework.push(h));
-    reflections.forEach((r) => {
-      ensure(r.date).reflection = r;
-    });
-
-    // Compute status from study + homework completion flags.
+    for (const t of tasks) {
+      const agg = map.get(t.date) ?? { study: [], status: "none" };
+      agg.study.push(t);
+      map.set(t.date, agg);
+    }
     map.forEach((agg) => {
-      const flags = [
-        ...agg.study.map((s) => s.completed),
-        ...agg.homework.map((h) => h.completed),
-      ];
-      agg.status = statusFromFlags(flags);
+      agg.status = statusFromFlags(agg.study.map((s) => s.completed));
     });
-
     return map;
-  }, [tasks, homework, reflections]);
+  }, [tasks]);
 
-  return { byDate, loading: l1 || l2 || l4 };
+  return { byDate, loading };
 }
 
 export function getDayAgg(

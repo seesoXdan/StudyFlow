@@ -13,24 +13,26 @@ export type ID = string;
 /** ISO date string, e.g. "2026-07-19". */
 export type ISODate = string;
 
-export type Priority = "low" | "medium" | "high";
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
-export type CompletionState = "completed" | "partial" | "incomplete";
+/** 방학 / 학기중. 홈 화면의 모양과 자동으로 뜨는 항목이 이 값에 따라 바뀐다. */
+export type Season = "vacation" | "semester";
 
-/** Fixed default subjects + user-addable science electives. */
+/** 학기중에 어디서 할 공부인지. */
+export type Place = "school" | "home";
+
+/** Fixed default subjects + user-addable electives. */
 export interface Subject {
   id: ID;
   name: string; // 국어, 영어, 수학, 통합과학...
-  color: string; // hsl or hex used on cards/charts
+  color: string; // hex used on cards/charts
   order: number;
   isDefault: boolean;
-  progress?: number; // 진도율 0-100
-  progressNote?: string; // 현재 진도 메모 (예: 미적분 3단원, 교재 p.120)
   createdAt: string;
 }
 
-/** Shared shape for date-range items (준비물 / 수행평가). */
-export interface RangeItem {
+/** 수행평가. 하루가 아니라 기간으로 잡힌다. */
+export interface Assessment {
   id: ID;
   subjectId?: ID;
   title: string;
@@ -38,16 +40,9 @@ export interface RangeItem {
   endDate: ISODate;
   memo?: string;
   done: boolean;
-  // Optional attached school notice (compressed image data URL).
-  fileData?: string;
-  fileName?: string;
-  fileType?: string;
   createdAt: string;
   updatedAt: string;
 }
-
-export type SchoolSupply = RangeItem;
-export type Assessment = RangeItem;
 
 /** A general calendar schedule entry (과외, 개인활동 등). */
 export interface CalendarEvent {
@@ -63,69 +58,56 @@ export interface CalendarEvent {
   updatedAt: string;
 }
 
-/** A time-blocked entry in the daily study plan. */
-export interface PlanBlock {
-  id: ID;
-  date: ISODate;
-  startTime: string; // "19:00"
-  endTime: string; // "20:00"
-  subjectId?: ID;
-  title: string;
-  done: boolean;
-  createdAt: string;
-  updatedAt: string;
+/** 학원 숙제에서 나눠 넣은 공부에 붙는 정보. */
+export interface HomeworkInfo {
+  classId: ID; // 숙제가 나온 수업
+  classDate: ISODate; // 숙제가 나온 날
+  text: string; // 적은 그대로 ("어싸 1~60번")
+  dueDate: ISODate; // 마감 = 같은 과목의 다음 수업 날
+  dueName: string; // "수학 클리닉"
 }
 
-/** A planned/finished study session. */
+/** 공부 한 건. */
 export interface StudyTask {
   id: ID;
-  subjectId: ID;
+  subjectId: ID; // 과목을 모르면 ""
   title: string;
   date: ISODate;
   startTime?: string; // "19:00" (선택)
   endTime?: string; // "20:00" (선택)
-  goalMinutes?: number; // study goal
-  studyMinutes: number; // actual time spent
+  goalMinutes?: number; // 걸리는 시간(분). 방학 화면에서 빈 시간에 넣을 때 쓴다
   memo?: string;
   completed: boolean;
+  place?: Place;
+  plannedDate?: ISODate; // 처음 하기로 한 날. 다음 날로 넘어가도 그대로 둔다
+  routineKey?: string; // 목록이나 규칙에서 자동으로 뜬 것을 체크한 기록
+  homework?: HomeworkInfo;
   createdAt: string;
   updatedAt: string;
 }
 
-/** Raw timer/study-time entries used to total up daily study time. */
-export interface StudyLog {
+/** 요일마다 자동으로 뜨는 공부 (방학 목록 / 학기중 목록). */
+export interface Routine {
   id: ID;
-  subjectId?: ID;
-  taskId?: ID;
-  date: ISODate;
+  season: Season;
+  subjectId: ID; // 과목을 모르면 ""
+  title: string;
+  days: Weekday[];
+  startTime?: string; // 방학: 하고 싶은 시간. 겹치면 가까운 빈 시간으로 옮긴다
   minutes: number;
-  startedAt?: string;
-  endedAt?: string;
-  createdAt: string;
-}
-
-export interface Homework {
-  id: ID;
-  subjectId: ID;
-  name: string;
-  dueDate: ISODate;
-  priority: Priority;
-  memo?: string;
-  completed: boolean;
+  place: Place; // 학기중: 학교에서 / 집에서
+  takesHomework?: boolean; // 방학: 이 시간에 같은 과목 학원 숙제를 먼저 한다
   createdAt: string;
   updatedAt: string;
 }
 
-export interface WrongNote {
+/** 하루짜리 예외. 문서 id가 날짜다. */
+export interface DayOverride {
   id: ID;
-  subjectId: ID;
-  chapter: string;
-  memo?: string;
-  reviewed: boolean; // review check
-  completed: boolean;
   date: ISODate;
-  createdAt: string;
-  updatedAt: string;
+  off?: ID[]; // 이날만 쉬는 학원 수업
+  skip?: string[]; // 이날만 뺀 자동 항목
+  noHomework?: ID[]; // 숙제가 없다고 적은 수업
 }
 
 /** 시험 범위 한 줄. 이 단위로 체크한다 (직접 입력 또는 사진 OCR로 생성). */
@@ -164,15 +146,6 @@ export interface Exam {
   updatedAt: string;
 }
 
-export type Weekday =
-  | "mon"
-  | "tue"
-  | "wed"
-  | "thu"
-  | "fri"
-  | "sat"
-  | "sun";
-
 export interface SchoolPeriod {
   id: ID;
   day: Weekday;
@@ -189,28 +162,15 @@ export interface AcademyClass {
   subject: string;
   startTime: string; // "18:30"
   endTime: string; // "20:30"
+  season?: Season; // 비어 있으면 방학·학기중 모두
   memo?: string;
-}
-
-export interface DailyReflection {
-  id: ID; // typically the date itself
-  date: ISODate;
-  studied?: string; // 오늘 무엇을 공부했나요?
-  difficult?: string; // 무엇이 어려웠나요?
-  tomorrow?: string; // 내일은 무엇을 공부할까요?
-  mood?: 1 | 2 | 3 | 4 | 5; // 오늘 기분
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface Settings {
   id: "settings";
-  studentName?: string;
-  school?: string;
-  grade?: string;
-  targetUniversity?: string;
-  theme: "light" | "dark" | "system";
-  dailyGoalMinutes?: number;
+  season?: Season;
+  prepRule?: boolean; // 학원 가는 날, 그 과목 숙제를 "학교에서"에 올리기
+  printSubjects?: string; // 전날 프린트를 외울 과목 (학교 시간표 이름, 쉼표로 구분)
   updatedAt: string;
 }
 
@@ -218,19 +178,28 @@ export interface Settings {
 export const COLLECTIONS = {
   subjects: "subjects",
   studyTasks: "study_tasks",
-  studyLogs: "study_logs",
-  homework: "homework",
-  wrongNotes: "wrong_notes",
+  routines: "routines",
+  dayOverrides: "day_overrides",
   schoolSchedule: "school_schedule",
   academySchedule: "academy_schedule",
-  reflections: "daily_reflection",
-  dailyPlan: "daily_plan",
   events: "events",
-  supplies: "school_supplies",
   assessments: "assessments",
   exams: "exams",
   settings: "settings",
 } as const;
 
+/**
+ * 화면에서는 없앴지만 기록은 남아 있는 컬렉션. 백업/복원에만 포함한다.
+ */
+export const ARCHIVED_COLLECTIONS = {
+  studyLogs: "study_logs",
+  homework: "homework",
+  wrongNotes: "wrong_notes",
+  reflections: "daily_reflection",
+  dailyPlan: "daily_plan",
+  supplies: "school_supplies",
+} as const;
+
 export type CollectionName =
-  (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
+  | (typeof COLLECTIONS)[keyof typeof COLLECTIONS]
+  | (typeof ARCHIVED_COLLECTIONS)[keyof typeof ARCHIVED_COLLECTIONS];

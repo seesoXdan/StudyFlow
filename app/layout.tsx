@@ -8,7 +8,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 export const metadata: Metadata = {
   title: "서진 대학가자 — 공부 플래너",
   description:
-    "고등학생을 위한 깔끔하고 빠른 공부 플래너. 공부·숙제·시간표·리포트를 한 곳에서.",
+    "고등학생을 위한 공부 플래너. 학원·학교 시간표와 숙제, 시험 범위를 한 곳에서.",
   applicationName: "서진 대학가자",
   manifest: `${basePath}/manifest.webmanifest`,
   appleWebApp: {

@@ -142,8 +142,6 @@ export function StudyList() {
                 date: editTask.date,
                 startTime: editTask.startTime ?? "",
                 endTime: editTask.endTime ?? "",
-                goalMinutes: editTask.goalMinutes,
-                studyMinutes: editTask.studyMinutes,
                 memo: editTask.memo ?? "",
                 completed: editTask.completed,
               }

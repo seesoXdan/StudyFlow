@@ -293,8 +293,6 @@ export function StudyWeekBoard() {
                 date: editRow.date,
                 startTime: editRow.startTime ?? "",
                 endTime: editRow.endTime ?? "",
-                goalMinutes: editRow.goalMinutes,
-                studyMinutes: editRow.studyMinutes,
                 memo: editRow.memo ?? "",
                 completed: editRow.completed,
               }

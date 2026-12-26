@@ -1,4 +1,4 @@
-import type { ExamKind, Priority, Weekday } from "@/types";
+import type { ExamKind, Place, Season, Weekday } from "@/types";
 
 /** Default subjects every student starts with (편성 순서 유지). */
 export const DEFAULT_SUBJECTS: { name: string; color: string }[] = [
@@ -35,25 +35,42 @@ export const WEEKDAYS: { key: Weekday; label: string; short: string }[] = [
   { key: "sun", label: "일요일", short: "일" },
 ];
 
-export const PRIORITY_META: Record<
-  Priority,
-  { label: string; color: string; order: number }
-> = {
-  high: { label: "높음", color: "#EF4444", order: 0 },
-  medium: { label: "보통", color: "#F59E0B", order: 1 },
-  low: { label: "낮음", color: "#64748B", order: 2 },
-};
+export const SEASONS: { key: Season; label: string }[] = [
+  { key: "vacation", label: "방학" },
+  { key: "semester", label: "학기중" },
+];
 
-export const MOOD_EMOJI: Record<number, string> = {
-  1: "😞",
-  2: "😕",
-  3: "😐",
-  4: "🙂",
-  5: "😄",
-};
+export function seasonLabel(key: Season): string {
+  return key === "vacation" ? "방학" : "학기중";
+}
 
-/** Preset study timer lengths (minutes). */
-export const TIMER_PRESETS = [25, 50, 90] as const;
+/** 전날 프린트를 외울 과목의 기본값 (학교 시간표에 적힌 이름의 일부). */
+export const DEFAULT_PRINT_SUBJECTS = "국사";
+
+export interface StarterRoutine {
+  subject: string;
+  title: string;
+  days: Weekday[];
+  startTime?: string;
+  minutes: number;
+  place: Place;
+  takesHomework?: boolean;
+}
+
+const EVERY_DAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** 목록이 비어 있을 때 권하는 시작 목록. 2026년 여름방학에 가장 자주 한 공부에서 가져왔다. */
+export const STARTER_ROUTINES: Record<Season, StarterRoutine[]> = {
+  vacation: [
+    { subject: "수학", title: "수학 복습 강의 + 문제 풀기", days: ["mon", "tue", "thu", "fri"], startTime: "13:00", minutes: 150, place: "home", takesHomework: true },
+    { subject: "영어", title: "영어 숙제 + 듣기", days: ["wed", "fri"], startTime: "10:00", minutes: 120, place: "home", takesHomework: true },
+    { subject: "영어", title: "영단어 암기", days: ["tue", "thu"], startTime: "16:30", minutes: 60, place: "home" },
+    { subject: "국어", title: "매3비 풀고 오답", days: EVERY_DAY, startTime: "22:00", minutes: 60, place: "home" },
+  ],
+  semester: [
+    { subject: "국어", title: "매3비 풀고 오답", days: ["mon", "fri", "sun"], minutes: 60, place: "home" },
+  ],
+};
 
 /** Calendar event categories (과외, 개인활동 등). */
 export const EVENT_CATEGORIES: { key: string; label: string; color: string }[] =

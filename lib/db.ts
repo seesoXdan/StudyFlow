@@ -3,7 +3,7 @@
 import {
   addDoc,
   deleteDoc,
-  getDoc,
+  deleteField,
   getDocs,
   setDoc,
   updateDoc,
@@ -20,6 +20,39 @@ export function nowISO(): string {
   return new Date().toISOString();
 }
 
+/**
+ * Firestore는 undefined를 거부한다 (저장 전체가 실패한다). 새 문서에서는 그
+ * 필드를 빼고 저장한다. 배열 안의 객체까지 훑되, serverTimestamp()나
+ * arrayUnion() 같은 특수 값은 건드리지 않는다.
+ */
+function withoutUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.filter((v) => v !== undefined).map(withoutUndefined) as T;
+  }
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, withoutUndefined(v)])
+    ) as T;
+  }
+  return value;
+}
+
+/** 기존 문서를 고칠 때는 undefined를 "이 필드를 지운다"로 바꾼다. */
+function patchFields(data: DocumentData): DocumentData {
+  return Object.fromEntries(
+    Object.entries(data).map(([k, v]) => [
+      k,
+      v === undefined ? deleteField() : withoutUndefined(v),
+    ])
+  );
+}
+
 /** Add a new document with an auto id. Returns the created id. */
 export async function createDoc<T extends DocumentData>(
   name: CollectionName,
@@ -27,7 +60,7 @@ export async function createDoc<T extends DocumentData>(
 ): Promise<string> {
   const ts = nowISO();
   const ref = await addDoc(colRef(name), {
-    ...data,
+    ...withoutUndefined(data),
     createdAt: ts,
     updatedAt: ts,
     _serverUpdatedAt: serverTimestamp(),
@@ -45,7 +78,11 @@ export async function upsertDoc<T extends DocumentData>(
   const ts = nowISO();
   await setDoc(
     docRef(name, id),
-    { ...data, updatedAt: ts, _serverUpdatedAt: serverTimestamp() },
+    {
+      ...(merge ? patchFields(data) : withoutUndefined(data)),
+      updatedAt: ts,
+      _serverUpdatedAt: serverTimestamp(),
+    },
     { merge }
   );
 }
@@ -57,7 +94,7 @@ export async function patchDoc(
   patch: DocumentData
 ): Promise<void> {
   await updateDoc(docRef(name, id), {
-    ...patch,
+    ...patchFields(patch),
     updatedAt: nowISO(),
     _serverUpdatedAt: serverTimestamp(),
   });
@@ -69,16 +106,6 @@ export async function removeDoc(
   id: string
 ): Promise<void> {
   await deleteDoc(docRef(name, id));
-}
-
-/** Read a single document once. */
-export async function readDoc<T>(
-  name: CollectionName,
-  id: string
-): Promise<(T & { id: string }) | null> {
-  const snap = await getDoc(docRef(name, id));
-  if (!snap.exists()) return null;
-  return { id: snap.id, ...(snap.data() as T) };
 }
 
 /** Read a collection once (optionally filtered). */

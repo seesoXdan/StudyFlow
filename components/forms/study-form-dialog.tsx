@@ -28,13 +28,17 @@ import { studyTaskSchema, type StudyTaskInput } from "@/lib/schemas";
 import { todayISO } from "@/lib/date";
 import type { Subject } from "@/types";
 
+const AUTO = "auto";
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   subjects: (Subject & { id: string })[];
   defaultValues?: Partial<StudyTaskInput>;
   title?: string;
+  showPlace?: boolean; // 학기중에만 "어디서"를 고른다
   onSubmit: (values: StudyTaskInput) => Promise<void>;
+  onDelete?: () => void;
 }
 
 export function StudyFormDialog({
@@ -43,7 +47,9 @@ export function StudyFormDialog({
   subjects,
   defaultValues,
   title = "공부 추가",
+  showPlace = false,
   onSubmit,
+  onDelete,
 }: Props) {
   const {
     register,
@@ -59,8 +65,6 @@ export function StudyFormDialog({
       date: todayISO(),
       startTime: "",
       endTime: "",
-      goalMinutes: undefined,
-      studyMinutes: 0,
       memo: "",
       completed: false,
       ...defaultValues,
@@ -75,7 +79,6 @@ export function StudyFormDialog({
         date: todayISO(),
         startTime: "",
         endTime: "",
-        studyMinutes: 0,
         memo: "",
         completed: false,
         ...defaultValues,
@@ -137,30 +140,41 @@ export function StudyFormDialog({
             <FieldError message={errors.title?.message} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="study-date">날짜</Label>
-              <Input
-                id="study-date"
-                type="date"
-                className="mt-1.5"
-                {...register("date")}
-              />
-              <FieldError message={errors.date?.message} />
-            </div>
-            <div>
-              <Label htmlFor="study-goal">목표 시간(분)</Label>
-              <Input
-                id="study-goal"
-                type="number"
-                min={0}
-                className="mt-1.5"
-                placeholder="선택"
-                {...register("goalMinutes")}
-              />
-              <FieldError message={errors.goalMinutes?.message} />
-            </div>
+          <div>
+            <Label htmlFor="study-date">날짜</Label>
+            <Input
+              id="study-date"
+              type="date"
+              className="mt-1.5"
+              {...register("date")}
+            />
+            <FieldError message={errors.date?.message} />
           </div>
+
+          {showPlace && (
+            <div>
+              <Label>어디서</Label>
+              <Controller
+                control={control}
+                name="place"
+                render={({ field }) => (
+                  <Select
+                    value={field.value ?? AUTO}
+                    onValueChange={(v) => field.onChange(v === AUTO ? undefined : v)}
+                  >
+                    <SelectTrigger className="mt-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={AUTO}>알아서 정하기</SelectItem>
+                      <SelectItem value="school">학교에서</SelectItem>
+                      <SelectItem value="home">집에서</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -185,18 +199,6 @@ export function StudyFormDialog({
           </div>
 
           <div>
-            <Label htmlFor="study-minutes">공부 시간(분)</Label>
-            <Input
-              id="study-minutes"
-              type="number"
-              min={0}
-              className="mt-1.5"
-              {...register("studyMinutes")}
-            />
-            <FieldError message={errors.studyMinutes?.message} />
-          </div>
-
-          <div>
             <Label htmlFor="study-memo">메모</Label>
             <Textarea
               id="study-memo"
@@ -208,6 +210,19 @@ export function StudyFormDialog({
           </div>
 
           <DialogFooter>
+            {onDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-danger sm:mr-auto"
+                onClick={() => {
+                  onDelete();
+                  onOpenChange(false);
+                }}
+              >
+                삭제
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

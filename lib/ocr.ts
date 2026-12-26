@@ -3,14 +3,11 @@
 /**
  * 시험 범위 사진 인식 (OCR).
  *
- * public/vocabulary.html(영어단어 OCR)과 완전히 같은 파이프라인을 쓴다:
  * Tesseract.js를 CDN에서 로드 → 캔버스로 그레이스케일+대비 강화 전처리
- * (뒷장 글씨 비침 제거) → kor+eng 인식. 정적 파일(public/)과 앱 번들은
- * 별개 실행 컨텍스트라 코드를 import로 공유할 수 없어 이 파일이 TS 사본이다.
+ * (뒷장 글씨 비침 제거) → kor+eng 인식. 사진은 기기 밖으로 나가지 않는다.
  *
  * npm 패키지 대신 CDN을 쓰는 이유: tesseract.js 코어+워커+언어데이터가
- * 수십MB라 정적 export 빌드에 그대로 넣고 싶지 않다. vocabulary.html이
- * 이미 이 방식으로 문제를 풀어놨으므로 그대로 따른다.
+ * 수십MB라 정적 export 빌드에 그대로 넣고 싶지 않다.
  */
 
 const TESSERACT_SRC =
@@ -46,7 +43,7 @@ export function loadTesseract(): Promise<void> {
 }
 
 /**
- * 그레이스케일 + 대비 강화 전처리 (vocabulary.html의 preprocess()와 동일 로직).
+ * 그레이스케일 + 대비 강화 전처리.
  * 학습지 뒷장 글씨 비침을 줄이고 OCR이 더 잘 읽도록 만든다.
  */
 export function preprocessForOcr(file: File, maxW = 1700): Promise<HTMLCanvasElement> {
@@ -91,10 +88,9 @@ export function preprocessForOcr(file: File, maxW = 1700): Promise<HTMLCanvasEle
 }
 
 /**
- * OCR 원문 → 시험 범위 줄 목록. 단어장 OCR과 달리 영/한 페어 구조를
- * 강제하지 않는다 — 범위는 "삼각비", "p.111~135"처럼 자유 텍스트라
- * 과도하게 걸러내면 진짜 항목까지 날아간다. 체크박스/불릿/번호 매김
- * 기호만 정리하고, 1글자짜리 잡음만 버린다.
+ * OCR 원문 → 시험 범위 줄 목록. 범위는 "삼각비", "p.111~135"처럼 자유
+ * 텍스트라 과도하게 걸러내면 진짜 항목까지 날아간다. 체크박스/불릿/번호
+ * 매김 기호만 정리하고, 1글자짜리 잡음만 버린다.
  */
 export function parseScopeOcr(text: string): string[] {
   return text

@@ -15,12 +15,3 @@ export function formatMinutes(mins: number): string {
   if (h) return `${h}시간`;
   return `${r}분`;
 }
-
-/** Greeting based on the hour of day (Korean). */
-export function greeting(date = new Date()): string {
-  const h = date.getHours();
-  if (h < 6) return "새벽까지 고생이 많아요";
-  if (h < 12) return "좋은 아침이에요";
-  if (h < 18) return "오후도 힘내요";
-  return "오늘 하루도 수고했어요";
-}

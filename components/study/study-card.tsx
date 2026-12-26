@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Pencil, Trash2, Clock, Target } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatMinutes, cn } from "@/lib/utils";
+import { formatShortDate } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import type { StudyTask, Subject } from "@/types";
 
 interface Props {
@@ -62,18 +63,7 @@ export function StudyCard({
                 {task.endTime ? `~${task.endTime}` : ""}
               </span>
             )}
-            {task.studyMinutes > 0 && (
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {formatMinutes(task.studyMinutes)}
-              </span>
-            )}
-            {task.goalMinutes ? (
-              <span className="inline-flex items-center gap-1">
-                <Target className="h-3.5 w-3.5" />
-                목표 {formatMinutes(task.goalMinutes)}
-              </span>
-            ) : null}
+            <span>{formatShortDate(task.date)}</span>
           </div>
           {task.memo && (
             <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">

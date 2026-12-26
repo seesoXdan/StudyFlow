@@ -1,7 +1,7 @@
 /* StudyFlow service worker — offline-friendly runtime caching.
    Only same-origin GET requests are cached; Firestore (cross-origin) is left
    to Firebase's own offline persistence. */
-const CACHE = "studyflow-v1";
+const CACHE = "studyflow-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

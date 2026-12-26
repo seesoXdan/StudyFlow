@@ -46,6 +46,8 @@ const config: Config = {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
         },
+        ink: "hsl(var(--ink))",
+        alert: "hsl(var(--alert))",
         // Brand / semantic palette from the design spec
         blue: { DEFAULT: "hsl(var(--blue))", foreground: "hsl(var(--blue-foreground))" },
         success: { DEFAULT: "hsl(var(--success))", foreground: "hsl(var(--success-foreground))" },

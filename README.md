@@ -1,15 +1,26 @@
 # StudyFlow
 
-고등학생을 위한 **깔끔하고 빠른 공부 플래너**. 공부·숙제·시간표·오답노트·리포트를 한 곳에서 관리합니다. Apple Reminders 수준의 미니멀한 UI를 목표로 합니다.
+고등학생을 위한 공부 플래너. 학원·학교 시간표에서 하루 계획을 자동으로 만들고, 숙제와 시험 범위를 관리합니다.
 
 - **화면(정적 파일)**: Next.js 정적 내보내기 → **GitHub Pages**
 - **데이터**: **Firebase Firestore** (가족 공용 공간 하나를 여러 기기가 함께 사용, 자동 동기화)
 - **로그인**: 화면에 보이지 않는 **자동 익명 인증** — 로그인 없이 바로 사용하지만 Firestore 보안규칙은 정상 적용
 - **설치**: PWA — 폰/PC 홈 화면에 앱처럼 추가 가능
 
+## 홈 화면이 하루를 만드는 방법
+
+오른쪽 위에서 **방학 / 학기중**을 바꿉니다. 바꾼 값은 가족 기기 모두에 적용됩니다.
+
+- **방학**: 학원 수업 사이 빈 시간에 "방학 목록"을 넣습니다. 하고 싶은 시간이 막혀 있으면 가까운 빈 시간으로 옮깁니다.
+- **학기중**: "학교에서 / 집에 와서" 두 묶음입니다. 학원 가는 날은 그 과목 숙제를, 다음 날 외울 과목이 있으면 프린트 암기를 "학교에서"에 올립니다.
+- **숙제**: 수업이 끝나면 그 자리에서 묻습니다. "어싸 1~60번"처럼 적으면 같은 과목 다음 수업 전까지 날짜별로 나눕니다.
+- **밀린 공부**: 못 끝내면 다음 날로 넘어가고, 처음 하기로 한 날에서 3일이 지나면 "예전에 못 끝낸 것"으로 모입니다.
+
+규칙은 모두 `lib/planner.ts`에 있습니다.
+
 ## 기술 스택
 
-Next.js (App Router) · React · TypeScript · TailwindCSS · shadcn/ui · Firebase(Firestore/Auth) · Recharts · React Hook Form · Zod · Framer Motion
+Next.js (App Router) · React · TypeScript · TailwindCSS · shadcn/ui · Firebase(Firestore/Auth) · React Hook Form · Zod
 
 ## 폴더 구조
 
@@ -18,13 +29,14 @@ app/                 # 라우트 & 페이지 (App Router)
 components/
   ui/                # shadcn 기반 공통 UI
   layout/            # 헤더 · 하단 네비 · 사이드바
-  cards/             # 과목/숙제/공부/리포트 카드
+  planner/           # 홈 화면 (방학/학기중, 숙제 나누기, 한 줄 추가)
   forms/             # 입력 폼 (RHF + Zod)
   calendar/          # 캘린더 (월/주/일)
-  report/            # 차트 (Recharts)
-  homework/ study/ settings/
+  exams/             # 시험 범위 · 수행평가
+  timetable/         # 학원 · 학교 시간표
+  study/ settings/
 hooks/               # 커스텀 훅
-lib/                 # firebase, utils 등
+lib/                 # 하루 계획 규칙(planner), firebase, utils 등
 store/               # Zustand 전역 상태
 types/               # 데이터 모델 타입
 styles/              # 추가 스타일
@@ -90,9 +102,3 @@ npm run build   # ./out 에 정적 파일 생성
 ## 보안 강화 (선택)
 
 가족용이라 자동 익명 인증으로 충분하지만, 더 엄격히 하려면 **Firebase App Check(reCAPTCHA)**를 활성화해 본인 앱의 요청만 허용할 수 있습니다.
-
-## 개발 단계 (Phase)
-
-1. 초기화 · 3. Firebase/DB · 4. 레이아웃 · 5. 홈 · 6. 공부 · 7. 숙제 · 8. 캘린더 · 9. 오답노트 · 10. 학교시간표 · 11. 학원시간표 · 12. 리포트 · 13. 회고 · 14. 설정 · 15. 테스트 · 16. 최적화 · 17. GitHub · 18. 배포
-
-각 단계 완료 시 요약 후 확인을 받고 다음 단계로 진행합니다.

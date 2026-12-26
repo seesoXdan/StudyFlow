@@ -45,8 +45,6 @@ export function SubjectFormDialog({
     defaultValues: {
       name: "",
       color: SUBJECT_COLORS[5],
-      progress: 0,
-      progressNote: "",
       ...defaultValues,
     },
   });
@@ -56,8 +54,6 @@ export function SubjectFormDialog({
       reset({
         name: "",
         color: SUBJECT_COLORS[5],
-        progress: 0,
-        progressNote: "",
         ...defaultValues,
       });
     }
@@ -118,30 +114,6 @@ export function SubjectFormDialog({
               )}
             />
             <FieldError message={errors.color?.message} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="subject-progress">진도율 (%)</Label>
-              <Input
-                id="subject-progress"
-                type="number"
-                min={0}
-                max={100}
-                className="mt-1.5"
-                {...register("progress")}
-              />
-              <FieldError message={errors.progress?.message} />
-            </div>
-            <div>
-              <Label htmlFor="subject-note">진도 메모</Label>
-              <Input
-                id="subject-note"
-                className="mt-1.5"
-                placeholder="예: 미적분 3단원"
-                {...register("progressNote")}
-              />
-            </div>
           </div>
 
           <DialogFooter>

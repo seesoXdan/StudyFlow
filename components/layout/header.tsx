@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen } from "lucide-react";
-import { PRIMARY_NAV, SECONDARY_NAV, isActivePath } from "@/lib/nav";
+import { MAIN_NAV, SETTINGS_NAV, isActivePath } from "@/lib/nav";
+import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./theme-toggle";
 
 function usePageTitle() {
   const pathname = usePathname();
-  const all = [...PRIMARY_NAV, ...SECONDARY_NAV];
-  const match = all.find((i) => isActivePath(pathname, i.href));
+  const match = [...MAIN_NAV, SETTINGS_NAV].find((i) => isActivePath(pathname, i.href));
   return match?.label ?? "서진 대학가자";
 }
 
@@ -30,6 +30,11 @@ export function Header() {
 
         <div className="flex items-center gap-1">
           <ThemeToggle />
+          <Button asChild variant="ghost" size="icon" className="lg:hidden">
+            <Link href={SETTINGS_NAV.href} aria-label={SETTINGS_NAV.label}>
+              <SETTINGS_NAV.icon className="h-5 w-5" />
+            </Link>
+          </Button>
         </div>
       </div>
     </header>

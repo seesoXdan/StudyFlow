@@ -35,7 +35,7 @@ type Step = "capture" | "processing" | "review";
 
 /**
  * 시험 범위를 사진으로 찍어 Tesseract.js(kor+eng)로 자동 인식.
- * public/vocabulary.html의 OCR 파이프라인과 같은 방식(기기에서 바로 인식, 서버 없음).
+ * 기기에서 바로 인식한다 (서버 없음, 무료).
  */
 export function ScopeOcrDialog({
   open,

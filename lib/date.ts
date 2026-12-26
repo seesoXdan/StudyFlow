@@ -1,4 +1,10 @@
-import { format, parseISO, isValid, differenceInCalendarDays } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  isValid,
+  parseISO,
+} from "date-fns";
 import { ko } from "date-fns/locale";
 import type { Weekday } from "@/types";
 
@@ -11,9 +17,29 @@ export function todayISO(): string {
   return toISODate(new Date());
 }
 
-/** "2026년 7월 19일 일요일" */
-export function formatKoreanDate(date: Date = new Date()): string {
-  return format(date, "yyyy년 M월 d일 EEEE", { locale: ko });
+export function addDaysISO(iso: string, n: number): string {
+  return toISODate(addDays(parseISO(iso), n));
+}
+
+/** b - a (달력 기준 날짜 수). */
+export function dayDiff(a: string, b: string): number {
+  return differenceInCalendarDays(parseISO(b), parseISO(a));
+}
+
+/** a부터 b까지의 날짜 (양 끝 포함). */
+export function dateRange(a: string, b: string): string[] {
+  const n = dayDiff(a, b);
+  return Array.from({ length: Math.max(0, n + 1) }, (_, i) => addDaysISO(a, i));
+}
+
+/** "12월 26일 토요일" */
+export function formatDayTitle(iso: string): string {
+  return format(parseISO(iso), "M월 d일 EEEE", { locale: ko });
+}
+
+/** "토" */
+export function weekdayShort(iso: string): string {
+  return format(parseISO(iso), "EEE", { locale: ko });
 }
 
 /** "7월 19일 (일)" — compact. */
@@ -32,10 +58,6 @@ export function formatRange(start: string, end: string): string {
   const e = parseISO(end);
   const right = format(e, "M월 d일", { locale: ko });
   return `${left} ~ ${right}`;
-}
-
-export function isTodayISO(iso: string): boolean {
-  return iso === todayISO();
 }
 
 /** Due date is before today (and not today). */

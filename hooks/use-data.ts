@@ -9,18 +9,14 @@ import { DEFAULT_SUBJECTS, ELECTIVE_SUBJECTS } from "@/lib/constants";
 import type {
   Subject,
   StudyTask,
-  Homework,
-  WrongNote,
-  StudyLog,
-  DailyReflection,
   Settings,
   SchoolPeriod,
   AcademyClass,
-  PlanBlock,
-  SchoolSupply,
   Assessment,
   CalendarEvent,
   Exam,
+  Routine,
+  DayOverride,
 } from "@/types";
 
 type WithId<T> = T & { id: string };
@@ -35,50 +31,52 @@ const FALLBACK_SUBJECTS: WithId<Subject>[] = [
   color: s.color,
   order: i,
   isDefault: true,
-  progress: 0,
   createdAt: "",
 }));
 
+/**
+ * 과목 목록. 예전에 기본 과목이 두 번씩 등록된 적이 있어서 이름이 같은 것은
+ * 하나로 합쳐 보여 준다. 기록은 어느 쪽 id를 갖고 있든 subjectMap으로 찾는다.
+ */
 export function useSubjects() {
   const { configured } = useAuth();
   const { data, loading } = useCollection<Subject>(COLLECTIONS.subjects, [
     orderBy("order", "asc"),
   ]);
-  // Without Firebase, seeding can't run — offer the standard subjects so the
-  // selection dropdowns still work in preview mode.
-  if (!configured) return { subjects: FALLBACK_SUBJECTS, loading: false };
-  return { subjects: data, loading };
+  const { subjects, subjectMap, idsByName } = useMemo(() => {
+    const byName = new Map<string, WithId<Subject>>();
+    const map = new Map<string, WithId<Subject>>();
+    const ids = new Map<string, string[]>();
+    for (const s of configured ? data : FALLBACK_SUBJECTS) {
+      const shown = byName.get(s.name) ?? s;
+      byName.set(s.name, shown);
+      map.set(s.id, shown);
+      ids.set(s.name, [...(ids.get(s.name) ?? []), s.id]);
+    }
+    return { subjects: Array.from(byName.values()), subjectMap: map, idsByName: ids };
+  }, [configured, data]);
+  return { subjects, subjectMap, idsByName, loading: configured && loading };
 }
 
 /** id → Subject lookup for rendering subject names/colors. */
 export function useSubjectMap() {
-  const { subjects, loading } = useSubjects();
-  const map = useMemo(() => {
-    const m = new Map<string, WithId<Subject>>();
-    subjects.forEach((s) => m.set(s.id, s));
-    return m;
-  }, [subjects]);
-  return { subjectMap: map, subjects, loading };
+  const { subjects, subjectMap, loading } = useSubjects();
+  return { subjectMap, subjects, loading };
 }
 
+/** 과목 id는 합쳐진 과목의 id로 맞춰서 돌려준다. */
 export function useStudyTasks() {
   const { data, loading } = useCollection<StudyTask>(COLLECTIONS.studyTasks);
-  return { tasks: data, loading };
-}
-
-export function useHomework() {
-  const { data, loading } = useCollection<Homework>(COLLECTIONS.homework);
-  return { homework: data, loading };
-}
-
-export function useWrongNotes() {
-  const { data, loading } = useCollection<WrongNote>(COLLECTIONS.wrongNotes);
-  return { notes: data, loading };
-}
-
-export function useStudyLogs() {
-  const { data, loading } = useCollection<StudyLog>(COLLECTIONS.studyLogs);
-  return { logs: data, loading };
+  const { subjectMap } = useSubjects();
+  const tasks = useMemo(
+    () =>
+      data.map((t) => {
+        const shown = subjectMap.get(t.subjectId);
+        return shown && shown.id !== t.subjectId ? { ...t, subjectId: shown.id } : t;
+      }),
+    [data, subjectMap]
+  );
+  return { tasks, loading };
 }
 
 export function useSchoolSchedule() {
@@ -95,9 +93,25 @@ export function useAcademySchedule() {
   return { classes: data, loading };
 }
 
-export function useSupplies() {
-  const { data, loading } = useCollection<SchoolSupply>(COLLECTIONS.supplies);
-  return { supplies: data, loading };
+export function useRoutines() {
+  const { data, loading } = useCollection<Routine>(COLLECTIONS.routines);
+  const routines = useMemo(
+    () =>
+      [...data].sort(
+        (a, b) =>
+          (a.startTime || "99").localeCompare(b.startTime || "99") ||
+          (a.createdAt ?? "").localeCompare(b.createdAt ?? "")
+      ),
+    [data]
+  );
+  return { routines, loading };
+}
+
+/** 날짜 → 그날의 예외(휴강, 빼기, 숙제 없음). */
+export function useDayOverrides() {
+  const { data, loading } = useCollection<DayOverride>(COLLECTIONS.dayOverrides);
+  const overrides = useMemo(() => new Map(data.map((d) => [d.id, d])), [data]);
+  return { overrides, loading };
 }
 
 export function useAssessments() {
@@ -108,26 +122,6 @@ export function useAssessments() {
 export function useEvents() {
   const { data, loading } = useCollection<CalendarEvent>(COLLECTIONS.events);
   return { events: data, loading };
-}
-
-export function usePlanBlocks() {
-  const { data, loading } = useCollection<PlanBlock>(COLLECTIONS.dailyPlan);
-  return { blocks: data, loading };
-}
-
-export function useReflections() {
-  const { data, loading } = useCollection<DailyReflection>(
-    COLLECTIONS.reflections
-  );
-  return { reflections: data, loading };
-}
-
-export function useReflection(date: string) {
-  const { data, loading } = useDocData<DailyReflection>(
-    COLLECTIONS.reflections,
-    date
-  );
-  return { reflection: data, loading };
 }
 
 export function useSettings() {

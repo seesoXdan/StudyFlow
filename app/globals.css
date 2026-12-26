@@ -30,7 +30,10 @@
 
     /* Brand */
     --primary: 173 80% 40%; /* #14B8A6 teal */
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 222 47% 11%; /* 흰 글씨는 대비가 낮아 읽기 어렵다 */
+    --ink: 173 85% 23%; /* 청록 글씨 */
+    --alert: 0 72% 45%; /* 붉은 글씨 */
+    --tint: 14%; /* 수업 칸에 섞는 과목 색 */
 
     --blue: 221 83% 53%; /* #2563EB */
     --blue-foreground: 0 0% 100%;
@@ -73,6 +76,9 @@
 
     --primary: 173 70% 45%;
     --primary-foreground: 222 47% 11%;
+    --ink: 173 70% 62%;
+    --alert: 0 90% 74%;
+    --tint: 24%;
 
     --blue: 217 91% 60%;
     --blue-foreground: 222 47% 11%;
@@ -101,6 +107,8 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    word-break: keep-all; /* 한글이 낱말 중간에서 끊기지 않게 */
+    overflow-wrap: anywhere;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     text-rendering: optimizeLegibility;
   }

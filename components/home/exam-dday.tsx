@@ -37,7 +37,16 @@ export function ExamDday() {
       })()
     : ddayLabel(exam.startDate);
 
-  const papersToShow = isOngoing ? exam.papers.filter((p) => p.date === today) : exam.papers;
+  const papersToShow = exam.papers.filter(
+    (p) => p.scope.length > 0 && (!isOngoing || p.date === today)
+  );
+  // 지난 과목은 빼고, 아직 체크하지 않은 범위를 남은 날로 나눈다.
+  const left = exam.papers
+    .filter((p) => p.date >= today)
+    .reduce((n, p) => n + p.scope.filter((s) => !s.done).length, 0);
+  const daysLeft = Math.max(1, differenceInCalendarDays(parseISO(exam.startDate), parseISO(today)));
+  const hasScope = exam.papers.some((p) => p.scope.length > 0);
+
   const subjectRows = papersToShow.map((p) => {
     const name =
       (p.subjectId && subjectMap.get(p.subjectId)?.name) || p.subjectName || "과목";
@@ -70,7 +79,19 @@ export function ExamDday() {
             </div>
           )}
 
-          <div className="mt-3">
+          {!hasScope && (
+            <p className="mt-3 rounded-xl bg-black/20 px-3 py-2.5 text-sm font-semibold">
+              아직 시험 범위가 없어요. 눌러서 사진으로 넣어 보세요.
+            </p>
+          )}
+
+          {hasScope && !isOngoing && left > 0 && (
+            <p className="mt-3 text-sm font-semibold">
+              남은 범위 {left}개, 하루에 {Math.ceil(left / daysLeft)}개씩 하면 돼요
+            </p>
+          )}
+
+          <div className={hasScope ? "mt-3" : "hidden"}>
             <div className="flex items-center justify-between text-xs opacity-90">
               <span>{isOngoing ? "오늘 볼 과목 범위" : "오늘까지 체크한 범위"}</span>
               <span className="font-semibold">{progress.percent}%</span>
@@ -82,7 +103,7 @@ export function ExamDday() {
             />
           </div>
 
-          {subjectRows.length > 0 && (
+          {hasScope && subjectRows.length > 0 && (
             <div className="mt-3 space-y-1.5">
               {subjectRows.map((row) => (
                 <div key={row.id} className="flex items-center gap-2 text-xs">

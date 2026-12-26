@@ -23,7 +23,9 @@ import {
 } from "@/components/ui/select";
 import { FieldError } from "./field-error";
 import { academyClassSchema, type AcademyClassInput } from "@/lib/schemas";
-import { WEEKDAYS } from "@/lib/constants";
+import { SEASONS, WEEKDAYS } from "@/lib/constants";
+
+const BOTH = "both";
 
 interface Props {
   open: boolean;
@@ -54,6 +56,7 @@ export function AcademyFormDialog({
       subject: "",
       startTime: "18:30",
       endTime: "20:30",
+      season: undefined,
       memo: "",
       ...defaultValues,
     },
@@ -67,6 +70,7 @@ export function AcademyFormDialog({
         subject: "",
         startTime: "18:30",
         endTime: "20:30",
+        season: undefined,
         memo: "",
         ...defaultValues,
       });
@@ -145,6 +149,32 @@ export function AcademyFormDialog({
               <Input id="ac-end" type="time" className="mt-1.5" {...register("endTime")} />
               <FieldError message={errors.endTime?.message} />
             </div>
+          </div>
+
+          <div>
+            <Label>언제 다니나요?</Label>
+            <Controller
+              control={control}
+              name="season"
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? BOTH}
+                  onValueChange={(v) => field.onChange(v === BOTH ? undefined : v)}
+                >
+                  <SelectTrigger className="mt-1.5">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={BOTH}>방학·학기중 모두</SelectItem>
+                    {SEASONS.map((s) => (
+                      <SelectItem key={s.key} value={s.key}>
+                        {s.label}만
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
 
           <div>

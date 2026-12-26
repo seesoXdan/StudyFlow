@@ -11,6 +11,7 @@ import {
   Clock,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -28,7 +29,7 @@ import {
   updateAcademyClass,
   deleteAcademyClass,
 } from "@/lib/repositories";
-import { WEEKDAYS } from "@/lib/constants";
+import { WEEKDAYS, seasonLabel } from "@/lib/constants";
 import type { AcademyClass, Weekday } from "@/types";
 import type { AcademyClassInput } from "@/lib/schemas";
 
@@ -93,6 +94,11 @@ export function AcademySchedule() {
                           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                             {c.academy}
                           </span>
+                          {c.season && (
+                            <Badge variant="secondary" className="ml-1.5">
+                              {seasonLabel(c.season)}만
+                            </Badge>
+                          )}
                         </p>
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                           <Clock className="h-3.5 w-3.5" />
@@ -151,6 +157,7 @@ export function AcademySchedule() {
                 subject: editRow.subject,
                 startTime: editRow.startTime,
                 endTime: editRow.endTime,
+                season: editRow.season,
                 memo: editRow.memo ?? "",
               }
             : undefined

@@ -45,6 +45,11 @@ export function MonthView({
 }) {
   const weeks = buildMonthMatrix(monthDate);
   const today = todayISO();
+  const month = toISODate(monthDate).slice(0, 7);
+  const finished = Array.from(byDate)
+    .filter(([iso]) => iso.startsWith(month))
+    .map(([, agg]) => agg.study.filter((t) => t.completed).length)
+    .filter((n) => n > 0);
 
   return (
     <Card>
@@ -164,6 +169,11 @@ export function MonthView({
             );
           })}
         </div>
+
+        <p className="mt-3 text-center text-sm">
+          {monthDate.getMonth() + 1}월에 공부한 날 <b>{finished.length}일</b>, 끝낸 공부{" "}
+          <b>{finished.reduce((a, b) => a + b, 0)}개</b>
+        </p>
 
         <div className="mt-3 flex items-center justify-center gap-4 text-xs text-muted-foreground">
           {(

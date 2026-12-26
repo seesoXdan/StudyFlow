@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen } from "lucide-react";
-import { PRIMARY_NAV, SECONDARY_NAV, isActivePath } from "@/lib/nav";
+import { MAIN_NAV, SETTINGS_NAV, isActivePath, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 function NavLink({
@@ -14,7 +14,7 @@ function NavLink({
 }: {
   href: string;
   label: string;
-  Icon: (typeof PRIMARY_NAV)[number]["icon"];
+  Icon: NavItem["icon"];
   active: boolean;
 }) {
   return (
@@ -23,7 +23,7 @@ function NavLink({
       className={cn(
         "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
         active
-          ? "bg-primary/10 text-primary"
+          ? "bg-primary/10 text-ink"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
       )}
     >
@@ -48,7 +48,7 @@ export function Sidebar() {
       </Link>
 
       <nav className="flex-1 space-y-1 px-3 py-2">
-        {PRIMARY_NAV.map((item) => (
+        {MAIN_NAV.map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -58,15 +58,12 @@ export function Sidebar() {
           />
         ))}
         <div className="my-3 h-px bg-border" />
-        {SECONDARY_NAV.map((item) => (
-          <NavLink
-            key={item.href}
-            href={item.href}
-            label={item.label}
-            Icon={item.icon}
-            active={isActivePath(pathname, item.href)}
-          />
-        ))}
+        <NavLink
+          href={SETTINGS_NAV.href}
+          label={SETTINGS_NAV.label}
+          Icon={SETTINGS_NAV.icon}
+          active={isActivePath(pathname, SETTINGS_NAV.href)}
+        />
       </nav>
 
       <p className="px-6 py-4 text-xs text-muted-foreground">

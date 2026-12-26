@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { BookOpen, CheckSquare, NotebookPen, ChevronRight } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { SubjectDot } from "@/components/cards/subject-dot";
-import { MOOD_EMOJI } from "@/lib/constants";
 import { formatShortDate } from "@/lib/date";
 import { STATUS_COLOR, STATUS_LABEL } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
@@ -39,10 +37,7 @@ export function DayDetail({
   agg: DayAgg;
   subjectMap: Map<string, Subject & { id: string }>;
 }) {
-  const empty =
-    agg.study.length === 0 &&
-    agg.homework.length === 0 &&
-    !agg.reflection;
+  const empty = agg.study.length === 0;
 
   return (
     <Card>
@@ -83,36 +78,6 @@ export function DayDetail({
                   />
                 ))}
               </section>
-            )}
-
-            {agg.homework.length > 0 && (
-              <section>
-                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                  <CheckSquare className="h-3.5 w-3.5" /> 숙제
-                </p>
-                {agg.homework.map((h) => (
-                  <Row
-                    key={h.id}
-                    color={subjectMap.get(h.subjectId)?.color}
-                    label={h.name}
-                    done={h.completed}
-                  />
-                ))}
-              </section>
-            )}
-
-            {agg.reflection && (
-              <Link
-                href="/reflection"
-                className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm"
-              >
-                <NotebookPen className="h-4 w-4 text-primary" />
-                <span className="flex-1">회고 작성됨</span>
-                {agg.reflection.mood && (
-                  <span>{MOOD_EMOJI[agg.reflection.mood]}</span>
-                )}
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
             )}
           </div>
         )}
