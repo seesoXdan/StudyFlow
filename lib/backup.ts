@@ -3,9 +3,12 @@
 import { readCollection, upsertDoc } from "./db";
 import { ARCHIVED_COLLECTIONS, COLLECTIONS, type CollectionName } from "@/types";
 
-/** 화면에서 없앤 기능의 옛 기록도 백업에는 계속 담는다. */
+/**
+ * 화면에서 없앤 기능의 옛 기록도 백업에는 계속 담는다. 알림을 받는 기기는 그
+ * 기기에서 다시 켜야 하는 값이라 뺀다.
+ */
 const ALL: CollectionName[] = [
-  ...Object.values(COLLECTIONS),
+  ...Object.values(COLLECTIONS).filter((name) => name !== COLLECTIONS.pushDevices),
   ...Object.values(ARCHIVED_COLLECTIONS),
 ];
 
@@ -31,7 +34,9 @@ export async function exportAll(): Promise<Backup> {
   const data: Record<string, Record<string, unknown>[]> = {};
   for (const name of ALL) {
     const docs = await readCollection<Record<string, unknown>>(name);
-    data[name] = docs.map((d) => clean(d as Record<string, unknown>));
+    data[name] = docs
+      .filter((d) => !(name === COLLECTIONS.settings && d.id === "push"))
+      .map((d) => clean(d as Record<string, unknown>));
   }
   return {
     app: "StudyFlow",

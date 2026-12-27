@@ -15,8 +15,11 @@ import type {
   Assessment,
   CalendarEvent,
   Exam,
+  Goal,
   Routine,
   DayOverride,
+  PushServer,
+  TermGrades,
 } from "@/types";
 
 type WithId<T> = T & { id: string };
@@ -107,6 +110,16 @@ export function useRoutines() {
   return { routines, loading };
 }
 
+/** 끝나는 날까지 나눠 하는 공부. 먼저 끝내야 하는 것부터. */
+export function useGoals() {
+  const { data, loading } = useCollection<Goal>(COLLECTIONS.goals);
+  const goals = useMemo(
+    () => [...data].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title)),
+    [data]
+  );
+  return { goals, loading };
+}
+
 /** 날짜 → 그날의 예외(휴강, 빼기, 숙제 없음). */
 export function useDayOverrides() {
   const { data, loading } = useCollection<DayOverride>(COLLECTIONS.dayOverrides);
@@ -135,4 +148,17 @@ export function useSettings() {
 export function useExams() {
   const { data, loading } = useCollection<Exam>(COLLECTIONS.exams);
   return { exams: data, loading };
+}
+
+/** 학기("2026-2") → 과목별 성적과 목표. */
+export function useGrades() {
+  const { data, loading } = useCollection<TermGrades>(COLLECTIONS.grades);
+  const grades = useMemo(() => new Map(data.map((d) => [d.id, d])), [data]);
+  return { grades, loading };
+}
+
+/** 알림을 보내는 쪽이 적어 둔 정보. 아직 연결하지 않았으면 null. */
+export function usePushServer() {
+  const { data } = useDocData<PushServer>(COLLECTIONS.settings, "push");
+  return { server: data };
 }

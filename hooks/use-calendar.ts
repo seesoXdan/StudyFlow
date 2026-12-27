@@ -11,7 +11,6 @@ import {
 import { statusFromFlags, type DayStatus } from "@/lib/calendar";
 import { eventCategoryColor, examKindColor } from "@/lib/constants";
 import { toISODate } from "@/lib/date";
-import type { StudyTask } from "@/types";
 
 export interface EventBar {
   color: string;
@@ -72,28 +71,49 @@ export function useEventBars() {
   }, [events, exams, subjectMap]);
 }
 
+interface DayStudy {
+  id: string;
+  title: string;
+  subjectId: string;
+  completed: boolean;
+}
+
 export interface DayAgg {
-  study: (StudyTask & { id: string })[];
+  study: DayStudy[];
   status: DayStatus;
 }
 
 const EMPTY: DayAgg = { study: [], status: "none" };
 
+/** 날짜별 공부. 체크한 시험 범위도 그날 한 공부로 센다. */
 export function useCalendarData() {
   const { tasks, loading } = useStudyTasks();
+  const { exams } = useExams();
 
   const byDate = useMemo(() => {
     const map = new Map<string, DayAgg>();
-    for (const t of tasks) {
-      const agg = map.get(t.date) ?? { study: [], status: "none" };
-      agg.study.push(t);
-      map.set(t.date, agg);
+    const put = (date: string, study: DayStudy) => {
+      const agg = map.get(date) ?? { study: [], status: "none" };
+      agg.study.push(study);
+      map.set(date, agg);
+    };
+    for (const t of tasks) put(t.date, t);
+    for (const paper of exams.flatMap((e) => e.papers)) {
+      for (const s of paper.scope) {
+        if (!s.done || !s.doneDate) continue;
+        put(s.doneDate, {
+          id: s.id,
+          title: s.text,
+          subjectId: paper.subjectId ?? "",
+          completed: true,
+        });
+      }
     }
     map.forEach((agg) => {
       agg.status = statusFromFlags(agg.study.map((s) => s.completed));
     });
     return map;
-  }, [tasks]);
+  }, [tasks, exams]);
 
   return { byDate, loading };
 }

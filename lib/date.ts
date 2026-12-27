@@ -37,6 +37,11 @@ export function formatDayTitle(iso: string): string {
   return format(parseISO(iso), "M월 d일 EEEE", { locale: ko });
 }
 
+/** "2월 28일" */
+export function formatMonthDay(iso: string): string {
+  return format(parseISO(iso), "M월 d일", { locale: ko });
+}
+
 /** "토" */
 export function weekdayShort(iso: string): string {
   return format(parseISO(iso), "EEE", { locale: ko });

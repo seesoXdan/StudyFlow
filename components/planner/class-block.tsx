@@ -34,8 +34,9 @@ export function ClassBlock({
 }) {
   return (
     <section
+      id={`class-${cls.id}`}
       aria-label={nameOf(cls)}
-      className="rounded-xl"
+      className="scroll-mt-20 rounded-xl"
       style={{ backgroundColor: `color-mix(in srgb, ${color} var(--tint), hsl(var(--card)))` }}
     >
       <div

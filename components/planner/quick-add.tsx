@@ -1,15 +1,24 @@
 "use client";
 
-import { useImperativeHandle, useRef, useState, forwardRef } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { DEFAULT_MINUTES, matchSubject, readLine, toClock, type PlannerData, type QuickLine } from "@/lib/planner";
+import { countLabel, evenSizes, readSpan, type Span } from "@/lib/amount";
+import { DEFAULT_MINUTES, matchSubject, toClock, type PlannerData } from "@/lib/planner";
+import { ALL_DAYS, readLine, type QuickLine } from "@/lib/quick-line";
 import { WEEKDAYS } from "@/lib/constants";
-import { formatShortDate } from "@/lib/date";
+import { addDaysISO, dateRange, formatMonthDay, formatShortDate, weekdayOf } from "@/lib/date";
 import { cn, formatMinutes } from "@/lib/utils";
 import type { Weekday } from "@/types";
 
+/** 끝나는 날까지 나눠 할 것. "수학 문제집 1~640번 2월 28일까지" */
+interface GoalLine extends Span {
+  dueDate: string;
+  days: Weekday[];
+}
+
 export interface QuickAddResult extends QuickLine {
   subjectId: string;
+  goal: GoalLine | null;
 }
 
 export interface QuickAddHandle {
@@ -19,6 +28,22 @@ export interface QuickAddHandle {
 export function daysLabel(days: Weekday[]): string {
   if (days.length === 7) return "매일";
   return WEEKDAYS.filter((w) => days.includes(w.key)).map((w) => w.short).join("·");
+}
+
+/** "매일 10문제". 할 날이 하루도 없으면 null. */
+function dailyLabel(goal: GoalLine, today: string): string | null {
+  const days = dateRange(today, goal.dueDate).filter((d) => goal.days.includes(weekdayOf(d)));
+  if (days.length === 0) return null;
+  const sizes = evenSizes(goal.to - goal.from + 1, days.length);
+  const [most, least] = [sizes[0], sizes[sizes.length - 1]];
+  const amount = countLabel(most, goal.unit, goal.title);
+  return `${daysLabel(goal.days)} ${least > 0 && least < most ? `${least}~${amount}` : amount}`;
+}
+
+/** 두 달쯤 뒤의 월말. 입력 예시에 쓴다. */
+function exampleDue(today: string): string {
+  const [y, m] = addDaysISO(today, 45).split("-").map(Number);
+  return `${m}월 ${new Date(y, m, 0).getDate()}일`;
 }
 
 /** 한 줄로 적으면 과목, 요일, 시간을 알아서 읽는다. 읽은 결과를 바로 보여 준다. */
@@ -34,6 +59,7 @@ export const QuickAdd = forwardRef<
 >(function QuickAdd({ data, today, selected, onAdd, className }, ref) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
   const [at, setAt] = useState<number | null>(null); // 빈 시간을 눌러서 고른 시각
 
   useImperativeHandle(ref, () => ({
@@ -48,38 +74,69 @@ export const QuickAdd = forwardRef<
   const line: QuickLine = {
     ...read,
     start: read.start ?? at,
-    days: read.days ?? (selected || read.date ? null : WEEKDAYS.map((w) => w.key)),
+    days: read.days ?? (selected || read.date ? null : ALL_DAYS),
     date: read.date ?? selected ?? null,
   };
-  const subject = matchSubject(line.title, data.subjects);
-  const ready = Boolean(line.title);
+  const span = read.until ? readSpan(read.title) : null;
+  const goal: GoalLine | null =
+    read.until && span?.title ? { ...span, dueDate: read.until, days: read.days ?? ALL_DAYS } : null;
+  const daily = goal && dailyLabel(goal, today);
+  const subject = matchSubject(goal?.title ?? line.title, data.subjects);
+  const ready = read.until ? Boolean(daily) : Boolean(line.title);
 
-  const tags = ready
-    ? [
-        subject?.name ?? "과목 없음",
+  const when = goal
+    ? [daily!, `${formatMonthDay(goal.dueDate)}까지`]
+    : [
         line.days
           ? `${daysLabel(line.days)}${line.days.length < 7 ? "요일마다" : ""}`
           : `${formatShortDate(line.date!)} 한 번`,
-        ...(vacation
-          ? [
-              ...(line.start !== null ? [toClock(line.start)] : []),
-              formatMinutes(line.minutes ?? DEFAULT_MINUTES),
-            ]
-          : line.place
-            ? [line.place === "school" ? "학교에서" : "집에서"]
-            : []),
+      ];
+  const how = vacation
+    ? [
+        ...(line.start !== null ? [toClock(line.start)] : []),
+        formatMinutes(line.minutes ?? DEFAULT_MINUTES),
       ]
-    : [];
+    : line.place
+      ? [line.place === "school" ? "학교에서" : "집에서"]
+      : [];
+  const tags = ready ? [subject?.name ?? "과목 없음", ...when, ...how] : [];
+  const hint =
+    read.until && !ready
+      ? goal
+        ? "그날까지 할 수 있는 요일이 없어요."
+        : `얼마나 할지도 적어 주세요. 예) 수학 문제집 1~640번 ${formatMonthDay(read.until)}까지`
+      : null;
+  const examples = [
+    vacation ? "물리 인강 월수금 1시간" : "영어 듣기 화목 학교에서",
+    `수학 문제집 1~640번 ${exampleDue(today)}까지`,
+  ];
 
   function submit() {
     if (!ready) return;
-    onAdd({ ...line, subjectId: subject?.id ?? "" });
+    onAdd({ ...line, subjectId: subject?.id ?? "", goal });
     setText("");
     setAt(null);
   }
 
   return (
     <div className={className}>
+      {hint && <p className="pb-2 text-sm text-muted-foreground">{hint}</p>}
+      {focused && !text && at === null && (
+        <div className="flex flex-wrap gap-1.5 pb-2">
+          {examples.map((example) => (
+            <button
+              key={example}
+              type="button"
+              // 입력 칸이 초점을 잃으면 이 줄이 사라져 누를 수 없게 된다
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => setText(example)}
+              className="min-h-9 rounded-full border border-border bg-card px-3 text-left text-[13px] text-muted-foreground hover:text-foreground"
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+      )}
       {(tags.length > 0 || at !== null) && (
         <div aria-live="polite" className="flex flex-wrap gap-1.5 pb-2 text-sm font-semibold tabular-nums">
           {tags.length > 0 ? (
@@ -104,13 +161,15 @@ export const QuickAdd = forwardRef<
           ref={input}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
             e.preventDefault();
             submit();
           }}
           aria-label="한 줄로 추가"
-          placeholder={vacation ? "예) 물리 인강 월수금 1시간" : "예) 영어 듣기 화목 학교에서"}
+          placeholder={`예) ${examples[0]}`}
           autoComplete="off"
           enterKeyHint="done"
           maxLength={60}

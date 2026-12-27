@@ -82,8 +82,32 @@ export interface StudyTask {
   plannedDate?: ISODate; // 처음 하기로 한 날. 다음 날로 넘어가도 그대로 둔다
   routineKey?: string; // 목록이나 규칙에서 자동으로 뜬 것을 체크한 기록
   homework?: HomeworkInfo;
+  goal?: GoalPart; // 나눠 하는 공부에서 이날 해낸 만큼
   createdAt: string;
   updatedAt: string;
+}
+
+/** 끝나는 날까지 하루치로 나눠 하는 공부 (문제집, 인강). 진도는 체크한 기록에서 센다. */
+export interface Goal {
+  id: ID;
+  subjectId: ID; // 과목을 모르면 ""
+  title: string; // "수학 문제집"
+  from: number; // 1
+  to: number; // 640
+  unit: string; // "번"
+  dueDate: ISODate; // 끝내는 날
+  days: Weekday[]; // 하는 요일
+  startTime?: string; // 방학: 하고 싶은 시간
+  minutes: number; // 하루에 걸리는 시간
+  place?: Place; // 학기중: 비어 있으면 알아서
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GoalPart {
+  id: ID;
+  from: number;
+  to: number;
 }
 
 /** 요일마다 자동으로 뜨는 공부 (방학 목록 / 학기중 목록). */
@@ -115,6 +139,7 @@ export interface ScopeItem {
   id: ID;
   text: string; // "교과서 p.80~110", "삼각비 p.111~135"
   done: boolean;
+  doneDate?: ISODate; // 체크한 날
   source?: "manual" | "ocr";
 }
 
@@ -171,7 +196,35 @@ export interface Settings {
   season?: Season;
   prepRule?: boolean; // 학원 가는 날, 그 과목 숙제를 "학교에서"에 올리기
   printSubjects?: string; // 전날 프린트를 외울 과목 (학교 시간표 이름, 쉼표로 구분)
+  dayStart?: string; // 방학에 공부를 넣는 시간대의 시작 "10:00"
+  dayEnd?: string;
   updatedAt: string;
+}
+
+/** 한 학기의 과목별 성적과 목표 (5등급제). 문서 id는 "2026-2"(2026년 2학기). */
+export interface TermGrades {
+  id: ID;
+  results?: Record<string, number>; // 과목 이름 → 등급
+  targets?: Record<string, number>;
+  updatedAt: string;
+}
+
+/** 학원 끝나는 시각에 알림을 받는 기기. 보내는 쪽(push/)이 읽는다. */
+export interface PushDevice {
+  id: ID;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  name: string; // "아이폰"
+  testAt?: string; // 시험 알림을 부탁한 시각
+  updatedAt: string;
+}
+
+/** 보내는 쪽이 적어 두는 정보. settings/push 문서. */
+export interface PushServer {
+  id: "push";
+  publicKey?: string;
+  lastRun?: string;
 }
 
 /** Collection name constants to avoid typos across the app. */
@@ -179,20 +232,22 @@ export const COLLECTIONS = {
   subjects: "subjects",
   studyTasks: "study_tasks",
   routines: "routines",
+  goals: "goals",
   dayOverrides: "day_overrides",
   schoolSchedule: "school_schedule",
   academySchedule: "academy_schedule",
   events: "events",
   assessments: "assessments",
   exams: "exams",
+  grades: "grades",
   settings: "settings",
+  pushDevices: "push_devices",
 } as const;
 
 /**
  * 화면에서는 없앴지만 기록은 남아 있는 컬렉션. 백업/복원에만 포함한다.
  */
 export const ARCHIVED_COLLECTIONS = {
-  studyLogs: "study_logs",
   homework: "homework",
   wrongNotes: "wrong_notes",
   reflections: "daily_reflection",

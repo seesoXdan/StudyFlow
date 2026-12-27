@@ -58,7 +58,7 @@ export function newId(): string {
 }
 
 /**
- * 정리된 줄 목록 → ScopeItem[]. 기존 항목과 text가 같으면 done 상태를
+ * 정리된 줄 목록 → ScopeItem[]. 기존 항목과 text가 같으면 체크한 상태를
  * 유지한다 — 범위를 나중에 한 줄 덧붙였다고 이미 체크한 항목이 풀리면
  * 안 되기 때문.
  */
@@ -67,14 +67,15 @@ export function scopeFromLines(
   prev: ScopeItem[] = [],
   source: ScopeItem["source"] = "manual"
 ): ScopeItem[] {
-  const seen = new Map(prev.map((s) => [s.text.trim(), s.done]));
+  const seen = new Map(prev.map((s) => [s.text.trim(), s]));
   return lines
     .map((l) => l.trim())
     .filter(Boolean)
     .map((text) => ({
       id: newId(),
       text,
-      done: seen.get(text) ?? false,
+      done: seen.get(text)?.done ?? false,
+      doneDate: seen.get(text)?.doneDate,
       source,
     }));
 }

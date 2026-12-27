@@ -5,27 +5,38 @@
  * "학교에서 / 집에 와서" 두 묶음으로 만든다. 저장소나 화면을 모르기 때문에
  * 같은 입력이면 항상 같은 결과가 나온다.
  */
-import { addDaysISO, dateRange, dayDiff, toISODate, weekdayOf, weekdayShort } from "./date";
+import { rangeLabel } from "./amount";
+import {
+  addDaysISO,
+  dateRange,
+  dayDiff,
+  formatMonthDay,
+  toISODate,
+  weekdayOf,
+  weekdayShort,
+} from "./date";
+import { goalKey, goalPartOn, scopeKey, scopeOn, type ScopeEntry } from "./pace";
 import type {
   AcademyClass,
   CalendarEvent,
   DayOverride,
-  Place,
+  Exam,
+  Goal,
+  GoalPart,
   Routine,
   SchoolPeriod,
   Season,
   StudyTask,
   Subject,
-  Weekday,
 } from "@/types";
 
 type WithId<T> = T & { id: string };
 export type Task = WithId<StudyTask>;
 export type ClassRow = WithId<AcademyClass>;
 
-/** 방학 하루의 기본 범위. 더 이른 일정이 있으면 그만큼 앞당겨진다. */
-const DAY_START = 10 * 60;
-const DAY_END = 23 * 60 + 30;
+/** 방학 하루의 기본 범위. 설정에서 바꿀 수 있다. */
+export const DAY_START = "10:00";
+export const DAY_END = "23:30";
 /** 수업 직전까지 꽉 채우지 않도록 비워 두는 시간(분). */
 const BEFORE_CLASS = 10;
 /** 걸리는 시간을 모르는 공부는 이만큼으로 본다. */
@@ -42,6 +53,11 @@ const MEALS = [
   { name: "저녁", start: 18 * 60, end: 19 * 60 },
 ];
 
+interface Span {
+  start: number;
+  end: number;
+}
+
 export interface PlannerData {
   season: Season;
   subjects: WithId<Subject>[];
@@ -50,9 +66,13 @@ export interface PlannerData {
   periods: WithId<SchoolPeriod>[];
   events: WithId<CalendarEvent>[];
   routines: WithId<Routine>[];
+  goals: WithId<Goal>[];
+  exams: WithId<Exam>[];
   overrides: Map<string, DayOverride>;
   prepRule: boolean;
   printSubjects: string[];
+  dayStart: string; // 방학 하루의 시작 "10:00"
+  dayEnd: string;
 }
 
 /** 화면에 한 줄로 뜨는 할 일. 저장된 공부일 수도, 자동으로 뜬 항목일 수도 있다. */
@@ -66,6 +86,8 @@ export interface PlanItem {
   done: boolean;
   task?: Task;
   routineKey?: string;
+  goal?: GoalPart; // 나눠 하는 공부의 하루치
+  scope?: { examId: string; paperId: string; itemId: string }; // 시험 범위 한 줄
 }
 
 export interface PlanEvent {
@@ -84,6 +106,7 @@ export interface DayPlan {
   lessons: string[]; // 학교 수업
   school: PlanItem[];
   home: PlanItem[];
+  open: Span; // 방학에 공부를 넣는 시간대
 }
 
 /* ------------------------------ 시각 ------------------------------ */
@@ -194,68 +217,6 @@ export function homeworkAnswer(
   return data.overrides.get(date)?.noHomework?.includes(classId) ? "" : undefined;
 }
 
-/* --------------------------- 숙제 나누기 --------------------------- */
-
-const UNIT = "번|쪽|페이지|p|강|과|단원|문제|장|개|지문|회";
-const RANGE_RE = new RegExp(
-  `(\\d+)\\s*(${UNIT})?\\s*[~∼～\\-–]\\s*(?:p\\.?\\s*)?(\\d+)\\s*(${UNIT})?`,
-  "i"
-);
-const COUNT_RE = /(\d+)\s*(문제|쪽|페이지|장|강|개|지문|회)/;
-
-type Amount =
-  | { type: "range"; from: number; to: number; unit: string; raw: string }
-  | { type: "count"; total: number; unit: string; raw: string };
-
-/** "1~60번", "p.110~125", "6지문"처럼 나눌 수 있는 분량을 읽는다. */
-export function readAmount(text: string): Amount | null {
-  const range = text.match(RANGE_RE);
-  if (range && Number(range[3]) > Number(range[1])) {
-    return {
-      type: "range",
-      from: Number(range[1]),
-      to: Number(range[3]),
-      unit: range[4] ?? range[2] ?? "",
-      raw: range[0],
-    };
-  }
-  const count = text.match(COUNT_RE);
-  if (count && Number(count[1]) > 1) {
-    return { type: "count", total: Number(count[1]), unit: count[2], raw: count[0] };
-  }
-  return null;
-}
-
-export interface WorkPart {
-  date: string;
-  title: string;
-  part?: string; // "16~30번"
-}
-
-/** 분량을 날짜별로 고르게 나눈다. 분량이 없으면 첫 날짜에 통째로 넣는다. */
-export function splitWork(text: string, dates: string[]): WorkPart[] {
-  const title = text.trim();
-  if (!title || dates.length === 0) return [];
-  const amount = readAmount(title);
-  if (!amount) return [{ date: dates[0], title }];
-
-  const total = amount.type === "range" ? amount.to - amount.from + 1 : amount.total;
-  const days = dates.slice(0, Math.min(dates.length, total));
-  const base = Math.floor(total / days.length);
-  const extra = total % days.length;
-  let next = amount.type === "range" ? amount.from : 0;
-  return days.map((date, i) => {
-    const size = base + (i < extra ? 1 : 0);
-    let part = `${size}${amount.unit}`;
-    if (amount.type === "range") {
-      const end = next + size - 1;
-      part = size === 1 ? `${next}${amount.unit}` : `${next}~${end}${amount.unit}`;
-      next = end + 1;
-    }
-    return { date, title: title.replace(amount.raw, part).trim(), part };
-  });
-}
-
 /** 숙제를 할 수 있는 날과 처음에 골라 둘 날. */
 export function homeworkDays(
   data: PlannerData,
@@ -270,87 +231,6 @@ export function homeworkDays(
   // 학기중에는 수업 날 낮에 학교에서 할 수 있어 마감 날도 넣는다.
   const picked = days.filter((d) => d !== dueDate || data.season === "semester");
   return { days, picked: picked.length ? picked : days };
-}
-
-/* --------------------------- 한 줄 입력 --------------------------- */
-
-const DAY_KEYS: Record<string, Weekday> = {
-  월: "mon", 화: "tue", 수: "wed", 목: "thu", 금: "fri", 토: "sat", 일: "sun",
-};
-export const ALL_DAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-export interface QuickLine {
-  title: string;
-  days: Weekday[] | null; // 요일마다 반복
-  date: string | null; // 한 번만, 이 날
-  minutes: number | null;
-  start: number | null;
-  place: Place | null;
-}
-
-/** "물리 인강 월수금 1시간" → 제목, 반복 요일, 걸리는 시간. */
-export function readLine(text: string, today: string): QuickLine {
-  let rest = ` ${text.trim()} `;
-  const out: QuickLine = {
-    title: "", days: null, date: null, minutes: null, start: null, place: null,
-  };
-  const take = (re: RegExp, use: (m: RegExpMatchArray) => void) => {
-    const m = rest.match(re);
-    if (!m) return;
-    use(m);
-    rest = rest.replace(m[0], " ");
-  };
-
-  take(/\s매일(?=\s)/, () => (out.days = ALL_DAYS));
-  if (!out.days) take(/\s평일(?:마다)?(?=\s)/, () => (out.days = ALL_DAYS.slice(0, 5)));
-  if (!out.days) take(/\s주말(?:마다)?(?=\s)/, () => (out.days = ["sat", "sun"]));
-  if (!out.days) {
-    take(/\s([월화수목금토일](?:[,·/]?[월화수목금토일])+)(?:요일)?(?:마다)?(?=\s)/, (m) => {
-      const picked = Array.from(m[1]).map((c) => DAY_KEYS[c]).filter(Boolean);
-      out.days = ALL_DAYS.filter((d) => picked.includes(d));
-    });
-  }
-  if (!out.days) {
-    take(/\s(?:매주\s*([월화수목금토일])요일(?:마다)?|([월화수목금토일])요일마다)(?=\s)/, (m) => {
-      out.days = [DAY_KEYS[m[1] ?? m[2]]];
-    });
-  }
-  if (!out.days) {
-    take(/\s([월화수목금토일])요일(?:에)?(?=\s)/, (m) => {
-      const day = DAY_KEYS[m[1]];
-      out.date = dateRange(today, addDaysISO(today, 6)).find((d) => weekdayOf(d) === day)!;
-    });
-  }
-  if (!out.days && !out.date) {
-    take(/\s(오늘|내일|모레)(?=\s)/, (m) => {
-      out.date = addDaysISO(today, ["오늘", "내일", "모레"].indexOf(m[1]));
-    });
-  }
-
-  take(/\s학교(?:에서)?(?=\s)/, () => (out.place = "school"));
-  take(/\s집(?:에서|에 와서)(?=\s)/, () => (out.place = "home"));
-
-  take(/(\d+(?:\.5)?)\s*시간(?:\s*(반)|\s*(\d+)\s*분)?/, (m) => {
-    out.minutes = Math.round(Number(m[1]) * 60) + (m[2] ? 30 : 0) + Number(m[3] ?? 0);
-  });
-  if (out.minutes === null) {
-    take(/(\d+)\s*분(?!의)/, (m) => (out.minutes = Number(m[1])));
-  }
-  take(/(아침|오전|오후|저녁|밤)?\s*(\d{1,2})시(?!간)(?:\s*(반)|\s*(\d{1,2})분)?(?:에)?/, (m) => {
-    let hour = Number(m[2]);
-    const pm = m[1] === "오후" || m[1] === "저녁" || m[1] === "밤";
-    // "7시"라고만 쓰면 저녁으로 본다. 아침이면 "아침 7시"라고 쓴다.
-    if (hour < 12 && (pm || (!m[1] && hour < 9))) hour += 12;
-    if (hour < 24) out.start = hour * 60 + (m[3] ? 30 : 0) + Number(m[4] ?? 0);
-  });
-  if (out.start === null) {
-    take(/\s(\d{1,2}):(\d{2})(?=\s)/, (m) => {
-      if (Number(m[1]) < 24) out.start = Number(m[1]) * 60 + Number(m[2]);
-    });
-  }
-
-  out.title = rest.replace(/\s+/g, " ").trim();
-  return out;
 }
 
 /* --------------------------- 밀린 공부 --------------------------- */
@@ -387,6 +267,7 @@ function taskWhy(t: Task): string {
   if (t.homework) {
     return `${weekdayShort(t.homework.dueDate)}요일 ${t.homework.dueName} 전까지`;
   }
+  if (t.goal) return "나눠 하는 공부";
   if (t.routineKey) return "목록에서 한 것";
   const planned = plannedDateOf(t);
   if (planned < t.date) {
@@ -424,6 +305,41 @@ function fromRoutine(r: WithId<Routine>, record: Task | undefined): PlanItem {
   };
 }
 
+export function goalTitle(goal: Pick<Goal, "title" | "unit">, part: GoalPart): string {
+  return `${goal.title} ${rangeLabel(part.from, part.to, goal.unit)}`;
+}
+
+function fromGoal(goal: WithId<Goal>, part: GoalPart, record: Task | undefined): PlanItem {
+  return {
+    key: goalKey(goal.id),
+    title: record?.title ?? goalTitle(goal, part),
+    subjectId: goal.subjectId,
+    why: `${formatMonthDay(goal.dueDate)}까지`,
+    minutes: goal.minutes || DEFAULT_MINUTES,
+    pref: goal.startTime ? toMinutes(goal.startTime) : undefined,
+    done: Boolean(record),
+    task: record,
+    routineKey: goalKey(goal.id),
+    goal: part,
+  };
+}
+
+function fromScope({ exam, paper, item }: ScopeEntry, subjects: WithId<Subject>[]): PlanItem {
+  const subject =
+    subjects.find((s) => s.id === paper.subjectId) ??
+    matchSubject(paper.subjectName ?? "", subjects);
+  const name = subject?.name ?? paper.subjectName ?? "";
+  return {
+    key: scopeKey(item.id),
+    title: item.text,
+    subjectId: subject?.id ?? "",
+    why: `${formatMonthDay(paper.date)} ${name} 시험`.replace("  ", " "),
+    minutes: DEFAULT_MINUTES,
+    done: item.done,
+    scope: { examId: exam.id, paperId: paper.id, itemId: item.id },
+  };
+}
+
 function eventsOn(data: PlannerData, iso: string): PlanEvent[] {
   return data.events
     .filter((e) => e.date <= iso && iso <= (e.endDate && e.endDate >= e.date ? e.endDate : e.date))
@@ -439,6 +355,8 @@ export function planDay(data: PlannerData, iso: string, today: string): DayPlan 
   const day = weekdayOf(iso);
   const skip = new Set(data.overrides.get(iso)?.skip ?? []);
   const classes = classesOn(data, iso);
+  // 밤늦게 끝나는 학원이 있으면, 장소를 정하지 않은 공부는 학교에서 하는 것으로 본다.
+  const lateNight = classes.some((c) => toMinutes(c.endTime) >= LATE_CLASS_END);
   const lessons =
     data.season === "semester"
       ? data.periods.filter((p) => p.day === day).sort((a, b) => a.period - b.period)
@@ -451,6 +369,7 @@ export function planDay(data: PlannerData, iso: string, today: string): DayPlan 
     lessons: lessons.map((p) => p.subject),
     school: [],
     home: [],
+    open: { start: toMinutes(data.dayStart), end: toMinutes(data.dayEnd) },
   };
 
   const tasks = data.tasks
@@ -460,7 +379,9 @@ export function planDay(data: PlannerData, iso: string, today: string): DayPlan 
         plannedDateOf(a).localeCompare(plannedDateOf(b)) ||
         (a.createdAt ?? "").localeCompare(b.createdAt ?? "")
     );
-  const records = new Map(tasks.filter((t) => t.routineKey).map((t) => [t.routineKey!, t]));
+  const records = new Map(
+    tasks.filter((t) => t.routineKey && t.completed).map((t) => [t.routineKey!, t])
+  );
   const own = tasks.filter((t) => !t.routineKey);
   const takeRecord = (key: string) => {
     const record = records.get(key);
@@ -542,9 +463,8 @@ export function planDay(data: PlannerData, iso: string, today: string): DayPlan 
       });
     }
 
-    const busyNight = classes.some((c) => toMinutes(c.endTime) >= LATE_CLASS_END);
     for (const t of own) {
-      const auto = schoolDay && (busyNight || plan.school.length === 0) ? "school" : "home";
+      const auto = schoolDay && (lateNight || plan.school.length === 0) ? "school" : "home";
       const place = schoolDay ? t.place ?? auto : "home";
       plan[place].push(fromTask(t));
     }
@@ -552,6 +472,20 @@ export function planDay(data: PlannerData, iso: string, today: string): DayPlan 
       const record = takeRecord(r.id);
       if (skip.has(r.id) && !record) continue;
       plan[schoolDay ? r.place : "home"].push(fromRoutine(r, record));
+    }
+  }
+
+  // 끝나는 날까지 나눠 하는 것.
+  const auto = lessons.length > 0 && lateNight ? "school" : "home";
+  for (const goal of data.goals) {
+    const record = takeRecord(goalKey(goal.id));
+    const part = record?.goal ?? goalPartOn(goal, data, iso, today);
+    if (!part) continue;
+    plan[lessons.length ? goal.place ?? auto : "home"].push(fromGoal(goal, part, record));
+  }
+  for (const exam of data.exams) {
+    for (const entry of scopeOn(exam, data.overrides, iso, today)) {
+      plan[auto].push(fromScope(entry, data.subjects));
     }
   }
 
@@ -571,13 +505,8 @@ export type Row = { start: number; end: number; past?: boolean } & (
   | { kind: "gap" }
 );
 
-interface Span {
-  start: number;
-  end: number;
-}
-
 /** 식사 시간이 일정과 겹치면 그 일정이 끝난 뒤로 민다. */
-function mealsAround(blocks: Span[]): (Span & { name: string })[] {
+function mealsAround(blocks: Span[], dayEnd: number): (Span & { name: string })[] {
   const out: (Span & { name: string })[] = [];
   for (const meal of MEALS) {
     const hit = blocks.find((b) => meal.start < b.end && b.start < meal.end);
@@ -586,7 +515,7 @@ function mealsAround(blocks: Span[]): (Span & { name: string })[] {
       continue;
     }
     const next = blocks.find((b) => b.start >= hit.end);
-    const end = Math.min(hit.end + 60, next ? next.start : DAY_END);
+    const end = Math.min(hit.end + 60, next ? next.start : dayEnd);
     if (end - hit.end >= 20) out.push({ name: meal.name, start: hit.end, end });
   }
   return out;
@@ -646,14 +575,14 @@ export function layoutVacation(plan: DayPlan, now?: number): VacationLayout {
   const open = now === undefined ? items : items.filter((i) => !i.done);
 
   const prefs = open.flatMap((i) => (i.pref === undefined ? [] : [i.pref]));
-  const opening = Math.min(DAY_START, ...prefs, ...blocks.map((b) => b.start));
+  const opening = Math.min(plan.open.start, ...prefs, ...blocks.map((b) => b.start));
   const from = now === undefined ? opening : Math.max(opening, Math.ceil(now / 10) * 10);
   const closing = Math.min(
     24 * 60,
-    Math.max(DAY_END, ...open.map((i) => (i.pref === undefined ? 0 : i.pref + i.minutes)))
+    Math.max(plan.open.end, ...open.map((i) => (i.pref === undefined ? 0 : i.pref + i.minutes)))
   );
 
-  const meals = mealsAround(blocks);
+  const meals = mealsAround(blocks, plan.open.end);
   const busy: Span[] = [
     ...blocks.map((b) => ({ start: b.start - BEFORE_CLASS, end: b.end })),
     ...meals,
@@ -720,9 +649,9 @@ export function layoutVacation(plan: DayPlan, now?: number): VacationLayout {
   ].sort((a, b) => a.start - b.start);
   const after = [...rows, ...rest.filter((r) => r.end > from)].sort((a, b) => a.start - b.start);
 
-  let room = Math.max(0, DAY_END - from);
+  let room = Math.max(0, plan.open.end - from);
   for (const b of [...blocks, ...meals]) {
-    room -= Math.max(0, Math.min(b.end, DAY_END) - Math.max(b.start, from));
+    room -= Math.max(0, Math.min(b.end, plan.open.end) - Math.max(b.start, from));
   }
 
   return {

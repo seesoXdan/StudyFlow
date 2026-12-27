@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "studyflow-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "KEEPER", "class_name": "Keeper" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Keeper"] }],
+  "observability": { "enabled": true },
+  // 앱(.env.production)과 같은 공개 값이다. 비밀번호 같은 것은 여기에 없다.
+  "vars": {
+    "FIREBASE_API_KEY": "AIzaSyDfAB_RF1-lsZfFzUY46Wds_cu8KL4_7UA",
+    "FIREBASE_PROJECT": "seojinflow",
+    "WORKSPACE": "family",
+    "APP_URL": "https://seesoxdan.github.io/StudyFlow/"
+  }
+}

@@ -31,7 +31,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ExamFormDialog } from "@/components/forms/exam-form-dialog";
 import { ScopeOcrDialog } from "@/components/forms/scope-ocr-dialog";
 import { ScopeFormDialog } from "@/components/forms/scope-form-dialog";
-import { useExams, useSubjectMap } from "@/hooks/use-data";
+import { useExams, useGrades, useSubjectMap } from "@/hooks/use-data";
 import {
   addExam,
   updateExam,
@@ -40,6 +40,8 @@ import {
   setPaperScope,
 } from "@/lib/repositories";
 import { examProgress, paperProgress } from "@/lib/exam";
+import { subjectGoals, termOf } from "@/lib/grades";
+import { matchSubject } from "@/lib/planner";
 import { formatRange, formatShortDate, ddayLabel } from "@/lib/date";
 import { examKindLabel, examKindColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -51,6 +53,7 @@ type Row = Exam & { id: string };
 export function ExamsList() {
   const { exams, loading } = useExams();
   const { subjectMap, subjects } = useSubjectMap();
+  const { grades } = useGrades();
   const [addOpen, setAddOpen] = useState(false);
   const [editRow, setEditRow] = useState<Row | null>(null);
   const [deleteRow, setDeleteRow] = useState<Row | null>(null);
@@ -68,6 +71,16 @@ export function ExamsList() {
   function subjectOf(p: ExamPaper) {
     const subject = p.subjectId ? subjectMap.get(p.subjectId) : undefined;
     return { name: subject?.name || p.subjectName || "과목", color: subject?.color };
+  }
+
+  /** "목표 2 → 1등급". 성적과 목표를 적은 과목에만. */
+  function goalOf(exam: Row, p: ExamPaper) {
+    const name = subjectOf(p).name;
+    const known = matchSubject(name, subjects)?.name ?? name;
+    const [goal] = subjectGoals([known], grades, termOf(exam.startDate));
+    if (goal.target === undefined) return null;
+    const from = goal.last !== undefined && goal.last !== goal.target ? `${goal.last} → ` : "";
+    return `목표 ${from}${goal.target}등급`;
   }
 
   return (
@@ -161,6 +174,7 @@ export function ExamsList() {
                       const subject = subjectOf(p);
                       const pp = paperProgress(p);
                       const isOpen = expanded === p.id;
+                      const goal = goalOf(exam, p);
                       return (
                         <div key={p.id} className="rounded-xl border border-border">
                           <div className="flex items-center gap-1.5 p-2.5">
@@ -170,10 +184,15 @@ export function ExamsList() {
                               onClick={() => setExpanded(isOpen ? null : p.id)}
                             >
                               <SubjectDot color={subject.color} />
-                              <span className="text-sm font-medium">{subject.name}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {p.period ? `${p.period}교시 · ` : ""}
-                                {formatShortDate(p.date)}
+                              <span className="min-w-0">
+                                <span className="text-sm font-medium">{subject.name}</span>
+                                <span className="ml-2 text-xs text-muted-foreground">
+                                  {p.period ? `${p.period}교시 · ` : ""}
+                                  {formatShortDate(p.date)}
+                                </span>
+                                {goal && (
+                                  <span className="block text-xs font-semibold tabular-nums text-ink">{goal}</span>
+                                )}
                               </span>
                             </button>
                             <span

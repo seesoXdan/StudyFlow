@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import {
@@ -15,32 +14,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { SubjectDot } from "@/components/cards/subject-dot";
-import { QuickAdd } from "./quick-add";
-import { DEFAULT_PRINT_SUBJECTS, WEEKDAYS, seasonLabel } from "@/lib/constants";
-import { DEFAULT_MINUTES, toClock, type PlannerData } from "@/lib/planner";
+import { DayToggles, PlaceToggle, useDraft } from "./fields";
+import { QuickAdd, type QuickAddResult } from "./quick-add";
+import { DEFAULT_PRINT_SUBJECTS, seasonLabel } from "@/lib/constants";
+import { DEFAULT_MINUTES, type PlannerData } from "@/lib/planner";
 import { addRoutine, deleteRoutine, saveSettings, updateRoutine } from "@/lib/repositories";
 import { useSettings } from "@/hooks/use-data";
-import { cn } from "@/lib/utils";
-import type { Place, Routine } from "@/types";
+import type { Routine } from "@/types";
 
 type Row = Routine & { id: string };
 
 const fail = () => toast.error("저장에 실패했어요");
-
-/** 고친 내용은 칸을 벗어날 때 저장한다. */
-function useDraft(value: string, save: (v: string) => void) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return {
-    value: draft,
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
-    onBlur: () => {
-      if (draft.trim() === value) return;
-      if (draft.trim()) save(draft.trim());
-      else setDraft(value);
-    },
-  };
-}
 
 function RoutineRow({ routine, color }: { routine: Row; color: string }) {
   const patch = (p: Partial<Routine>) => updateRoutine(routine.id, p).catch(fail);
@@ -75,27 +59,11 @@ function RoutineRow({ routine, color }: { routine: Row; color: string }) {
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
-      <div role="group" aria-label={`${routine.title} 요일`} className="grid grid-cols-7 gap-1">
-        {WEEKDAYS.map((w) => {
-          const on = routine.days.includes(w.key);
-          return (
-            <button
-              key={w.key}
-              type="button"
-              aria-pressed={on}
-              onClick={() =>
-                patch({ days: on ? routine.days.filter((d) => d !== w.key) : [...routine.days, w.key] })
-              }
-              className={cn(
-                "h-10 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                on ? "bg-primary font-bold text-primary-foreground" : "bg-muted text-muted-foreground"
-              )}
-            >
-              {w.short}
-            </button>
-          );
-        })}
-      </div>
+      <DayToggles
+        label={`${routine.title} 요일`}
+        days={routine.days}
+        onChange={(days) => patch({ days })}
+      />
       {vacation ? (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -122,22 +90,7 @@ function RoutineRow({ routine, color }: { routine: Row; color: string }) {
           </Label>
         </>
       ) : (
-        <div role="group" aria-label="어디서" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-          {(["school", "home"] as Place[]).map((place) => (
-            <button
-              key={place}
-              type="button"
-              aria-pressed={routine.place === place}
-              onClick={() => patch({ place })}
-              className={cn(
-                "h-9 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                routine.place === place ? "bg-card font-semibold shadow-sm" : "text-muted-foreground"
-              )}
-            >
-              {place === "school" ? "학교에서" : "집에서"}
-            </button>
-          ))}
-        </div>
+        <PlaceToggle place={routine.place} onChange={(place) => patch({ place })} />
       )}
     </li>
   );
@@ -175,12 +128,14 @@ export function RoutineDialog({
   data,
   today,
   colorOf,
+  onAdd,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   data: PlannerData;
   today: string;
   colorOf: (subjectId: string) => string;
+  onAdd: (line: QuickAddResult) => void;
 }) {
   const routines = data.routines.filter((r) => r.season === data.season);
   return (
@@ -193,17 +148,7 @@ export function RoutineDialog({
         <QuickAdd
           data={data}
           today={today}
-          onAdd={(line) =>
-            addRoutine({
-              season: data.season,
-              subjectId: line.subjectId,
-              title: line.title,
-              days: line.days ?? WEEKDAYS.map((w) => w.key),
-              startTime: line.start === null ? undefined : toClock(line.start),
-              minutes: line.minutes ?? DEFAULT_MINUTES,
-              place: line.place ?? "home",
-            }).catch(fail)
-          }
+          onAdd={onAdd}
         />
         {data.season === "semester" && <SemesterRules data={data} />}
         <ul>

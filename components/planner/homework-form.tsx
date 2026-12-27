@@ -1,15 +1,13 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { readAmount, splitWork, type WorkPart } from "@/lib/amount";
 import {
   homeworkDays,
   matchSubject,
   nextClasses,
-  readAmount,
-  splitWork,
   type ClassRow,
   type PlannerData,
-  type WorkPart,
 } from "@/lib/planner";
 import { weekdayShort } from "@/lib/date";
 import { cn } from "@/lib/utils";

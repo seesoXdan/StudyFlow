@@ -1,10 +1,10 @@
 "use client";
 
-import { arrayRemove, arrayUnion, getDocs } from "firebase/firestore";
+import { arrayRemove, arrayUnion, deleteField, getDocs } from "firebase/firestore";
 import { colRef } from "./paths";
 import { createDoc, nowISO, patchDoc, readCollection, removeDoc, upsertDoc } from "./db";
 import { COLLECTIONS } from "@/types";
-import type { DayOverride, Exam, Routine, Settings, StudyTask } from "@/types";
+import type { DayOverride, Exam, Goal, PushDevice, Routine, Settings, StudyTask } from "@/types";
 import { DEFAULT_SUBJECTS } from "./constants";
 import { todayISO } from "./date";
 import { isStale, plannedDateOf } from "./planner";
@@ -70,7 +70,9 @@ export function deleteStudyTask(id: string) {
 
 /** 자동으로 뜬 항목을 체크하면 그날의 기록으로 남긴다. 두 번 눌러도 하나만 남는다. */
 export function recordRoutine(
-  input: Pick<TaskFields, "title" | "subjectId" | "date" | "goalMinutes"> & { routineKey: string }
+  input: Pick<TaskFields, "title" | "subjectId" | "date" | "goalMinutes" | "goal"> & {
+    routineKey: string;
+  }
 ) {
   const id = `routine_${input.date}_${input.routineKey.replace(/\//g, "_")}`;
   return upsertDoc(COLLECTIONS.studyTasks, id, {
@@ -109,6 +111,24 @@ export function updateRoutine(id: string, patch: Partial<RoutineFields>) {
 }
 export function deleteRoutine(id: string) {
   return removeDoc(COLLECTIONS.routines, id);
+}
+
+/* -------------------------- 나눠 하는 공부 --------------------------- */
+
+type GoalFields = Omit<Goal, "id" | "createdAt" | "updatedAt">;
+
+export function addGoal(input: GoalFields) {
+  return createDoc(COLLECTIONS.goals, input);
+}
+export function updateGoal(id: string, patch: Partial<GoalFields>) {
+  return patchDoc(COLLECTIONS.goals, id, patch);
+}
+export function deleteGoal(id: string) {
+  return removeDoc(COLLECTIONS.goals, id);
+}
+/** 지운 것을 되돌린다. 체크한 기록이 이어지도록 같은 id로 되살린다. */
+export function restoreGoal({ id, ...fields }: Goal) {
+  return upsertDoc(COLLECTIONS.goals, id, fields, { merge: false });
 }
 
 /* ---------------------------- Day overrides -------------------------- */
@@ -193,7 +213,7 @@ export function deleteExam(id: string) {
 }
 
 /**
- * 범위 항목 하나를 체크/해제.
+ * 범위 항목 하나를 체크/해제. 홈에서 오늘 몫을 셀 수 있게 체크한 날도 적는다.
  * Firestore는 배열 원소 하나만 patch할 수 없어 papers 배열 전체를 다시 써준다.
  */
 export function toggleScopeItem(
@@ -202,10 +222,11 @@ export function toggleScopeItem(
   itemId: string,
   done: boolean
 ) {
+  const doneDate = done ? todayISO() : undefined;
   const papers = exam.papers.map((p) =>
     p.id !== paperId
       ? p
-      : { ...p, scope: p.scope.map((s) => (s.id === itemId ? { ...s, done } : s)) }
+      : { ...p, scope: p.scope.map((s) => (s.id === itemId ? { ...s, done, doneDate } : s)) }
   );
   return updateExam(exam.id, { papers });
 }
@@ -218,4 +239,30 @@ export function setPaperScope(
 ) {
   const papers = exam.papers.map((p) => (p.id !== paperId ? p : { ...p, scope }));
   return updateExam(exam.id, { papers });
+}
+
+/* ----------------------------- 성적과 목표 ----------------------------- */
+
+/** 한 과목의 등급을 적는다. null이면 지운다. */
+export function setGrades(
+  term: string,
+  field: "results" | "targets",
+  grades: Record<string, number | null>
+) {
+  const values = Object.fromEntries(
+    Object.entries(grades).map(([name, grade]) => [name, grade ?? deleteField()])
+  );
+  return upsertDoc(COLLECTIONS.grades, term, { id: term, [field]: values });
+}
+
+/* ------------------------------- 알림 -------------------------------- */
+
+export function savePushDevice({ id, ...fields }: Omit<PushDevice, "updatedAt" | "testAt">) {
+  return upsertDoc(COLLECTIONS.pushDevices, id, fields);
+}
+export function askTestPush(id: string) {
+  return patchDoc(COLLECTIONS.pushDevices, id, { testAt: nowISO() });
+}
+export function removePushDevice(id: string) {
+  return removeDoc(COLLECTIONS.pushDevices, id);
 }

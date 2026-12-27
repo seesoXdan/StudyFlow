@@ -67,6 +67,7 @@ export const scopeItemSchema = z.object({
   id: z.string().min(1),
   text: z.string().trim().min(1).max(120),
   done: z.boolean().default(false),
+  doneDate: z.string().optional(),
   source: z.enum(["manual", "ocr"]).optional(),
 });
 export type ScopeItemInput = z.infer<typeof scopeItemSchema>;

@@ -6,23 +6,58 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RaiseChips } from "@/components/exams/raise-chips";
 import { useUpcomingExam } from "@/hooks/use-exam";
 import { useSubjectMap } from "@/hooks/use-data";
-import { paperProgress } from "@/lib/exam";
+import { useSubjectGoals } from "@/hooks/use-subject-goals";
+import { paperProgress, type Progress as ScopeProgress } from "@/lib/exam";
 import { ddayLabel, todayISO } from "@/lib/date";
+import { goalTerm, termLabel, termOf } from "@/lib/grades";
 import { examKindLabel, examKindColor } from "@/lib/constants";
+import type { Exam } from "@/types";
+
+/** 홈 화면 맨 위. 다가오는 시험이 있으면 D-day 카드, 없으면 다음 학기 과목별 목표. */
+export function ExamDday() {
+  const { exam, progress, isOngoing, loading } = useUpcomingExam();
+  if (loading) return <Skeleton className="h-40 w-full rounded-2xl" />;
+  if (!exam || !progress) return <TermGoals />;
+  return <ExamCard exam={exam} progress={progress} isOngoing={isOngoing} />;
+}
+
+function TermGoals() {
+  const term = goalTerm(todayISO());
+  const goals = useSubjectGoals(term);
+  if (goals.every((g) => g.target === undefined)) return null;
+
+  return (
+    <Link
+      href="/exams/?tab=grades"
+      className="block rounded-xl bg-muted px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+        <Target className="h-4 w-4 text-ink" />
+        {termLabel(term)} 목표
+      </span>
+      <RaiseChips goals={goals} chip="bg-primary text-primary-foreground" />
+    </Link>
+  );
+}
 
 /**
- * 홈 화면 상단 시험 D-day 카드.
  * 시험 전: D-day + "오늘까지 체크한 범위" 퍼센트(오늘부터 채워짐, 시험날 갑자기 100%가 아님).
  * 시험 기간 중: "N일차 / 총 일수" + 오늘 볼 과목의 범위만 보여준다.
  */
-export function ExamDday() {
-  const { exam, progress, isOngoing, loading } = useUpcomingExam();
+function ExamCard({
+  exam,
+  progress,
+  isOngoing,
+}: {
+  exam: Exam;
+  progress: ScopeProgress;
+  isOngoing: boolean;
+}) {
   const { subjectMap } = useSubjectMap();
-
-  if (loading) return <Skeleton className="h-40 w-full rounded-2xl" />;
-  if (!exam || !progress) return null;
+  const goals = useSubjectGoals(termOf(exam.startDate), exam);
 
   const color = examKindColor(exam.kind);
   const today = todayISO();
@@ -78,6 +113,8 @@ export function ExamDday() {
               {exam.goal}
             </div>
           )}
+
+          <RaiseChips goals={goals} chip="bg-black/20" className="mt-2.5" />
 
           {!hasScope && (
             <p className="mt-3 rounded-xl bg-black/20 px-3 py-2.5 text-sm font-semibold">

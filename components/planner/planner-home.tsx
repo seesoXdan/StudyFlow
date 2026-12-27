@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +11,8 @@ import { SetupNotice } from "@/components/home/setup-notice";
 import { StudyFormDialog } from "@/components/forms/study-form-dialog";
 import { ClassBlock } from "./class-block";
 import { SemesterDay, VacationDay } from "./day-view";
+import { GoalDialog } from "./goal-dialog";
+import { GoalList } from "./goal-list";
 import { HomeworkForm, type HomeworkResult } from "./homework-form";
 import { QuickAdd, daysLabel, type QuickAddHandle, type QuickAddResult } from "./quick-add";
 import { RoutineDialog } from "./routine-dialog";
@@ -19,11 +22,13 @@ import { WeekStrip } from "./week-strip";
 import { useNow } from "@/hooks/use-now";
 import { usePlannerData } from "@/hooks/use-planner";
 import { STARTER_ROUTINES, seasonLabel } from "@/lib/constants";
-import { addDaysISO, dateRange, formatDayTitle, weekdayShort } from "@/lib/date";
+import { addDaysISO, dateRange, formatDayTitle, formatMonthDay, weekdayShort } from "@/lib/date";
+import { doneUpTo, goalKey } from "@/lib/pace";
 import {
   DEFAULT_MINUTES,
   className as nameOf,
   classesOn,
+  goalTitle,
   homeworkAnswer,
   isStale,
   matchSubject,
@@ -36,15 +41,19 @@ import {
   type Task,
 } from "@/lib/planner";
 import {
+  addGoal,
   addRoutine,
   addStudyTask,
   deleteStudyTask,
   recordRoutine,
   saveSettings,
   setDayFlag,
+  toggleScopeItem,
   updateStudyTask,
 } from "@/lib/repositories";
 import type { StudyTaskInput } from "@/lib/schemas";
+import { useAsk } from "@/store/ask";
+import type { Goal } from "@/types";
 
 const GRAY = "#64748B";
 
@@ -64,10 +73,12 @@ function run(work: Promise<unknown>, message?: string, undo?: () => Promise<unkn
 export function PlannerHome() {
   const { data, subjectMap, loading } = usePlannerData();
   const now = useNow();
+  const router = useRouter();
   const quick = useRef<QuickAddHandle>(null);
   const [picked, setPicked] = useState<string | null>(null); // null이면 오늘
   const [askOpen, setAskOpen] = useState<string | null>(null); // "수업id@날짜"
   const [listOpen, setListOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Task | null>(null);
 
   const today = now?.today ?? "";
@@ -80,6 +91,32 @@ export function PlannerHome() {
     () => (today ? dateRange(addDaysISO(today, -1), addDaysISO(today, 5)) : []),
     [today]
   );
+
+  // 알림을 눌러 열었으면 그 수업의 숙제 칸을 펼친다.
+  const { ask, open: openAsk, clear: clearAsk } = useAsk();
+  const scrollTo = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("ask");
+    if (!wanted) return;
+    openAsk(wanted);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [openAsk]);
+  useEffect(() => {
+    if (!ask || loading || !today) return;
+    const [classId, date] = ask.split("@");
+    if (date) {
+      setPicked(date === today ? null : date);
+      setAskOpen(ask);
+      scrollTo.current = `class-${classId}`;
+    }
+    clearAsk();
+  }, [ask, clearAsk, loading, today]);
+  useEffect(() => {
+    const target = scrollTo.current && document.getElementById(scrollTo.current);
+    if (!target) return;
+    scrollTo.current = null;
+    target.scrollIntoView({ block: "center" });
+  });
 
   if (loading || !now || !plan) {
     return (
@@ -153,7 +190,37 @@ export function PlannerHome() {
   );
 
   /* ---- 할 일 한 줄 ---- */
+
+  /** 오늘 이 번호까지 했다고 적는다. 오늘 이미 적은 것이 있으면 이어서 늘린다. */
+  function markGoal(goal: Goal & { id: string }, to: number) {
+    const routineKey = goalKey(goal.id);
+    const record = data.tasks.find((t) => t.routineKey === routineKey && t.date === today && t.completed);
+    const part = { id: goal.id, from: record?.goal?.from ?? doneUpTo(goal, data.tasks) + 1, to };
+    run(
+      recordRoutine({
+        routineKey,
+        title: goalTitle(goal, part),
+        subjectId: goal.subjectId,
+        date: today,
+        goalMinutes: goal.minutes,
+        goal: part,
+      })
+    );
+  }
+
   function toggle(item: PlanItem) {
+    if (item.scope) {
+      const { examId, paperId, itemId } = item.scope;
+      const exam = data.exams.find((e) => e.id === examId);
+      if (exam) run(toggleScopeItem(exam, paperId, itemId, !item.done));
+      return;
+    }
+    if (item.goal && !item.done) {
+      const goal = data.goals.find((g) => g.id === item.goal!.id);
+      if (goal) markGoal(goal, item.goal.to);
+      if (!isToday) toast("오늘 한 것으로 적었어요");
+      return;
+    }
     if (item.task?.routineKey) return run(deleteStudyTask(item.task.id));
     if (item.task) return run(updateStudyTask(item.task.id, { completed: !item.done }));
     if (!item.routineKey) return;
@@ -186,17 +253,41 @@ export function PlannerHome() {
       };
     }
     const key = item.routineKey ?? item.key;
+    const message =
+      item.goal || item.scope
+        ? "이날만 뺐어요. 남은 날로 다시 나눴어요"
+        : "이날만 뺐어요. 목록에는 그대로 있어요";
     return {
       label: "빼기",
       onClick: () =>
-        run(setDayFlag(selected, "skip", key, true), "이날만 뺐어요. 목록에는 그대로 있어요", () =>
+        run(setDayFlag(selected, "skip", key, true), message, () =>
           setDayFlag(selected, "skip", key, false)
         ),
     };
   }
 
+  function openItem(item: PlanItem) {
+    if (item.scope) router.push("/exams/");
+    else if (item.goal) setGoalOpen(item.goal.id);
+    else if (item.task && !item.task.routineKey) setEditing(item.task);
+    else setListOpen(true);
+  }
+
   /* ---- 한 줄 추가 ---- */
   function add(line: QuickAddResult) {
+    if (line.goal) {
+      run(
+        addGoal({
+          ...line.goal,
+          subjectId: line.subjectId,
+          startTime: line.start === null ? undefined : toClock(line.start),
+          minutes: line.minutes ?? DEFAULT_MINUTES,
+          place: line.place ?? undefined,
+        }),
+        `${formatMonthDay(line.goal.dueDate)}까지 나눠 넣었어요`
+      );
+      return;
+    }
     if (line.days) {
       run(
         addRoutine({
@@ -262,7 +353,11 @@ export function PlannerHome() {
         <h2 className="text-[21px] font-extrabold tracking-tight">{formatDayTitle(selected)}</h2>
         <SeasonToggle
           value={data.season}
-          onChange={(season) => run(saveSettings({ season }), `${seasonLabel(season)}용으로 바꿨어요`)}
+          onChange={(season) =>
+            run(saveSettings({ season }), `${seasonLabel(season)}용으로 바꿨어요. 모든 기기에 적용돼요`, () =>
+              saveSettings({ season: data.season })
+            )
+          }
         />
       </div>
 
@@ -308,9 +403,7 @@ export function PlannerHome() {
           )
         }
         onToggle={toggle}
-        onOpen={(item) =>
-          item.task && !item.task.routineKey ? setEditing(item.task) : setListOpen(true)
-        }
+        onOpen={openItem}
         actionFor={actionFor}
         onPickTime={(start) => quick.current?.focusAt(start)}
       />
@@ -329,6 +422,16 @@ export function PlannerHome() {
           onDropAll={() =>
             run(Promise.all(stale.map((task) => deleteStudyTask(task.id))), "모두 버렸어요")
           }
+        />
+      )}
+
+      {data.goals.length > 0 && (
+        <GoalList
+          goals={data.goals}
+          data={data}
+          today={today}
+          colorOf={colorOf}
+          onOpen={setGoalOpen}
         />
       )}
 
@@ -379,6 +482,15 @@ export function PlannerHome() {
         data={data}
         today={today}
         colorOf={colorOf}
+        onAdd={add}
+      />
+
+      <GoalDialog
+        goal={data.goals.find((g) => g.id === goalOpen)}
+        data={data}
+        today={today}
+        onMark={markGoal}
+        onClose={() => setGoalOpen(null)}
       />
 
       <StudyFormDialog

@@ -1,5 +1,5 @@
 # dependencies
-/node_modules
+node_modules
 /.pnp
 .pnp.js
 
@@ -7,6 +7,9 @@
 /.next/
 /out/
 /build
+
+# cloudflare (push/)
+.wrangler/
 
 # misc
 .DS_Store

@@ -7,6 +7,8 @@ import { Download, Upload, Moon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { DayHoursCard } from "./day-hours-card";
+import { PushCard } from "./push-card";
 import { SubjectManager } from "./subject-manager";
 import { exportAll, downloadBackup, importAll } from "@/lib/backup";
 
@@ -51,6 +53,8 @@ export function SettingsForm() {
 
   return (
     <div className="space-y-4">
+      <PushCard />
+      <DayHoursCard />
       <SubjectManager />
 
       <Card>
