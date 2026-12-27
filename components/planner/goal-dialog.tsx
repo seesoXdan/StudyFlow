@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DayToggles, PlaceToggle, useDraft } from "./fields";
+import { DayToggles, PlaceToggle, TimeSelect, useDateDraft, useDraft } from "./fields";
 import { paceLabel } from "./goal-list";
 import { DEFAULT_MINUTES, type PlannerData } from "@/lib/planner";
 import { goalKey, goalPartOn, goalStatus } from "@/lib/pace";
@@ -56,6 +56,7 @@ function GoalFields({
     toast.error(`${goal.from}보다 큰 번호를 적어 주세요`);
     return false;
   });
+  const due = useDateDraft(goal.dueDate, today, (v) => patch({ dueDate: v }));
   const minutes = useDraft(String(goal.minutes), (v) =>
     patch({ minutes: Math.min(600, Math.max(10, Math.round(Number(v)) || DEFAULT_MINUTES)) })
   );
@@ -119,12 +120,7 @@ function GoalFields({
       <div className="grid grid-cols-2 gap-2">
         <Label className={small}>
           끝내는 날
-          <Input
-            type="date"
-            className="text-foreground"
-            value={goal.dueDate}
-            onChange={(e) => e.target.value && patch({ dueDate: e.target.value })}
-          />
+          <Input type="date" className="text-foreground" {...due} />
         </Label>
         <Label className={small}>
           마지막 번호({goal.unit})
@@ -147,11 +143,10 @@ function GoalFields({
         {data.season === "vacation" && (
           <Label className={small}>
             하고 싶은 시간
-            <Input
-              type="time"
-              className="text-foreground"
-              value={goal.startTime ?? ""}
-              onChange={(e) => patch({ startTime: e.target.value || undefined })}
+            <TimeSelect
+              empty="정하지 않음"
+              value={goal.startTime}
+              onChange={(startTime) => patch({ startTime })}
             />
           </Label>
         )}

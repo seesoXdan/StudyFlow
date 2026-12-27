@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { SubjectDot } from "@/components/cards/subject-dot";
-import { DayToggles, PlaceToggle, useDraft } from "./fields";
+import { DayToggles, PlaceToggle, TimeSelect, useDraft } from "./fields";
 import { QuickAdd, type QuickAddResult } from "./quick-add";
 import { DEFAULT_PRINT_SUBJECTS, seasonLabel } from "@/lib/constants";
 import { DEFAULT_MINUTES, type PlannerData } from "@/lib/planner";
@@ -69,11 +69,10 @@ function RoutineRow({ routine, color }: { routine: Row; color: string }) {
           <div className="grid grid-cols-2 gap-2">
             <Label className="space-y-1 text-[13px] font-normal text-muted-foreground">
               하고 싶은 시간
-              <Input
-                type="time"
-                className="text-foreground"
-                value={routine.startTime ?? ""}
-                onChange={(e) => patch({ startTime: e.target.value || undefined })}
+              <TimeSelect
+                empty="정하지 않음"
+                value={routine.startTime}
+                onChange={(startTime) => patch({ startTime })}
               />
             </Label>
             <Label className="space-y-1 text-[13px] font-normal text-muted-foreground">
